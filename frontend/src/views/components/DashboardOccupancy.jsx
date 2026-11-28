@@ -15,6 +15,7 @@ export function DashboardOccupancy({ data }) {
     const display = value => value ?? '—';
 
     return <div className="dashboard-occupancy">
+      {data?.summary?.totalCapacity !== undefined && <p>Vagas totais do dia: {data.summary.totalCapacity}</p>}
       <div className="dashboard-occupancy-group">
         <p>Creche + Day Use: {display(sharedCount)}/{display(sharedCapacity)}</p>
         <div className="dashboard-occupancy-bar" aria-hidden="true">

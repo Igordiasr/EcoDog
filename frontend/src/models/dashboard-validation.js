@@ -4,6 +4,11 @@ export function selectedGoal(data, values) {
     const goals = data?.goals.filter(goal => goal.period === values['mes-cadastrado'] && goal.service === values.servico) || [];
     return goals.length === 1 ? goals[0] : undefined;
 }
+export function goalReferenceDate(mode, values) {
+    if (mode === 'editGoal' || mode === 'loadedGoal') return values['mes-cadastrado'] || '';
+    const period = `${values.ano || ''}-${values.mes || ''}`;
+    return validPeriod(period) ? `${period}-01` : '';
+}
 export function validateDashboardForm(mode, values, data) {
     const errors = {};
     const integrated = !!data?.serviceOptions && mode !== 'revenue';
@@ -15,6 +20,7 @@ export function validateDashboardForm(mode, values, data) {
     if (mode === 'editGoal' || mode === 'loadedGoal') {
         if (!(integrated ? validISODate(values['mes-cadastrado'] || '') : validPeriod(values['mes-cadastrado'] || '')) || !data?.goals.some(goal => goal.period === values['mes-cadastrado']))
             errors['mes-cadastrado'] = 'Selecione um período com metas cadastradas.';
+        if (integrated && validISODate(values['mes-cadastrado'] || '') && !values['mes-cadastrado'].endsWith('-01')) errors['mes-cadastrado'] = 'Use o primeiro dia do mês como referência.';
         if (!selectedGoal(data, values))
             errors.servico = 'Selecione uma meta existente para o período.';
     }
@@ -23,9 +29,7 @@ export function validateDashboardForm(mode, values, data) {
             errors.ano = 'Informe um ano válido.';
         if (!/^(0[1-9]|1[0-2])$/.test(values.mes || ''))
             errors.mes = 'Selecione um mês válido.';
-        if (integrated && (!validISODate(values['data-referencia'] || '') || !values['data-referencia'].startsWith(`${values.ano}-${values.mes}-`)))
-            errors['data-referencia'] = 'Informe uma data válida no mês e ano selecionados.';
-        if (data?.goals.some(goal => goal.period === (integrated ? values['data-referencia'] : `${values.ano}-${values.mes}`) && goal.service === values.servico))
+        if (data?.goals.some(goal => goal.period === (integrated ? goalReferenceDate(mode, values) : `${values.ano}-${values.mes}`) && goal.service === values.servico))
             errors.servico = 'Já existe uma meta para este serviço e período. Utilize Editar meta.';
     }
     else {

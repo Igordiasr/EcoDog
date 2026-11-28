@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { dashboardServices, dateKey, moneyBRL, parseMoney, validISODate } from '../models/dashboard-model';
-import { selectedGoal, validateDashboardForm } from '../models/dashboard-validation';
+import { goalReferenceDate, selectedGoal, validateDashboardForm } from '../models/dashboard-validation';
 import { petDateISO } from '../models/pet-validation';
 export function useDashboard(enabled, preview, api, source) {
     const [data, setData] = useState(null);
@@ -41,10 +41,10 @@ export function useDashboard(enabled, preview, api, source) {
         }).catch(error => { if (!controller.signal.aborted) setGoalError(error.message); });
         return () => controller.abort();
     }, [enabled, source, data]);
-    const referenceDate = mode === 'editGoal' || mode === 'loadedGoal' ? values['mes-cadastrado'] : values['data-referencia'];
+    const referenceDate = goalReferenceDate(mode, values);
     const lookupKey = `${referenceDate || ''}:${values.servico || ''}`;
     useEffect(() => {
-        if (!enabled || !source?.goals || !validISODate(referenceDate || '')) return;
+        if (!enabled || !source?.goals || !validISODate(referenceDate || '') || !referenceDate.endsWith('-01')) return;
         const service = data?.serviceOptions?.find(row => row.id === values.servico);
         if (!service) return;
         const controller = new AbortController();
@@ -63,7 +63,7 @@ export function useDashboard(enabled, preview, api, source) {
     }, [enabled, source, referenceDate, values.servico, data?.serviceOptions, mode]);
     const begin = (formMode) => { setMode(formMode); setValues({}); setErrors({}); setGoalError(''); setGoalLookupKey(''); };
     const change = (key, value) => {
-        if (integratedGoals && ['mes-cadastrado', 'data-referencia', 'servico'].includes(key)) {
+        if (integratedGoals && ['mes-cadastrado', 'mes', 'ano', 'servico'].includes(key)) {
             setGoalLoading(false);
             setGoalError('');
             setGoalLookupKey('');
@@ -96,7 +96,7 @@ export function useDashboard(enabled, preview, api, source) {
         if (integratedGoals && mode !== 'revenue' && !data?.serviceOptions) errors.formulario = 'Aguarde o carregamento dos serviços.';
         if (integratedGoals && mode !== 'revenue' && (goalLoading || goalError)) errors.formulario = goalError || 'Aguarde a consulta de metas.';
         if (integratedGoals && mode !== 'revenue' && goalLookupKey !== lookupKey) errors.formulario = 'Consulte a meta para a data e o serviço selecionados.';
-        if (integratedGoals && mode !== 'revenue' && !validISODate(referenceDate || '')) errors.formulario = 'O backend exige data completa. É necessário definir a convenção de referência ou consultar uma meta com data real.';
+        if (integratedGoals && mode !== 'revenue' && !validISODate(referenceDate || '')) errors.formulario = 'Selecione um mês e ano válidos.';
         setErrors(errors);
         if (Object.keys(errors).length || !data)
             return { success: false, message: 'Confira os campos indicados.', errors };

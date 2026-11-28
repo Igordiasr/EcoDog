@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
         return route.fulfill({ status: 200, headers, json: {
             kpiReceitas: ['Creche', 'Hotel', 'DayUse'].map(categoria => ({ categoria, acumuladoMes: 0, meta: 0, percentualMeta: 0 })),
             planosAtivos: { planosAtivos: 44 },
-            agendamentosPorServico: [{ servico: 'Creche', quantidadeAgendada: 4 }, { servico: 'DayUse', quantidadeAgendada: 3 }, { servico: 'Hotel', quantidadeAgendada: 3 }],
+            petsPrevistosKpi: { totalVagasDoDia: 18, agendamentosPorServico: [{ servico: 'Creche', quantidadeAgendada: 4 }, { servico: 'DayUse', quantidadeAgendada: 3 }, { servico: 'Hotel', quantidadeAgendada: 3 }] },
             graficoReceita: [], graficoNovosServicos: [], graficoContratosPorServico: [{ categoria: 'Creche', quantidade: 44 }], ultimasMovimentacoes: [],
         } });
     });
@@ -29,6 +29,7 @@ for (const width of [390, 1440]) {
         await page.goto('/admin');
         await expect(page.getByText('Creche + Day Use: 7/10')).toBeVisible();
         await expect(page.getByText('Hotel: 3/8')).toBeVisible();
+        await expect(page.getByText('Vagas totais do dia: 18')).toBeVisible();
         await expect(page.getByText('Distribuição de pets por serviço')).toBeVisible();
         const donut = page.locator('.dashboard-donut svg');
         await expect(donut).toBeVisible();

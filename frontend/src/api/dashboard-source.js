@@ -30,7 +30,8 @@ export function dashboardData(raw) {
             const percentage = row.meta > 0 ? row.percentualMeta : null;
             return { service, received: cents(row.acumuladoMes), goal: cents(row.meta), percentage, progress: Math.min(100, percentage ?? 0), arrow: percentage === null || percentage === 100 ? '' : percentage > 100 ? '▲' : '▼' };
         }),
-        occupancy: dashboardServices.map(service => ({ service, count: raw.agendamentosPorServico.filter(row => serviceKey(row.servico) === serviceKey(service)).reduce((sum, row) => sum + row.quantidadeAgendada, 0), capacity: undefined })),
+        occupancy: dashboardServices.map(service => ({ service, count: raw.petsPrevistosKpi.agendamentosPorServico.filter(row => serviceKey(row.servico) === serviceKey(service)).reduce((sum, row) => sum + row.quantidadeAgendada, 0), capacity: undefined })),
+        totalCapacity: raw.petsPrevistosKpi.totalVagasDoDia,
         activeContracts: raw.planosAtivos,
         revenueSeries: raw.graficoReceita.map(row => ({ period: period(row.mesReferencia), forecast: cents(row.receitaPrevista), received: cents(row.receitaRecebida) })),
         contractSeries: raw.graficoNovosServicos.map(row => ({ period: period(row.mesReferencia), counts: [row.creche, row.hotel, row.dayUse].map(value => nonnegative(value, 'novos contratos')) })),

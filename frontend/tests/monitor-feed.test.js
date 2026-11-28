@@ -42,4 +42,25 @@ for (const layout of ['desktop', 'mobile']) {
         expect(photos.length).toBeGreaterThan(0);
         expect(photos.every(node => !node.src && !node.className.includes('url('))).toBe(true);
     });
+    it(`mostra medicações reais e classifica alimentação acentuada em ${layout}`, () => {
+        const result = integratedMonitorDesign(design[layout], { data: {
+            pet: { nome: 'Mel' }, medication: [{ idMedicacaoDoDia: 2, nomeMedicacao: 'Apoquel', status: 'PENDENTE' }],
+            activities: [{ idParticipacaoDoPet: 3, nomeAtividade: 'Almoço', categoriaAtividade: 'ALIMENTAÇÃO', situacao: 'PENDENTE' }],
+        } });
+        const children = node => typeof node === 'string' ? [] : [node, ...(node.children || []).flatMap(children)];
+        const nodes = children(result);
+        const summary = nodes.find(node => node.name === 'Medicações' && node.children?.some(child => child === 'Apoquel'));
+        const meal = nodes.find(node => node.monitorRecord?.kind === 'meal' && node.monitorRecord.id === 3);
+        expect(summary).toBeDefined();
+        expect(meal).toBeDefined();
+        expect(JSON.stringify(result)).not.toContain('Medicação 1 e Medicação 2.');
+    });
+    it(`não mostra registros fictícios quando a API retorna listas vazias em ${layout}`, () => {
+        const result = integratedMonitorDesign(design[layout], { data: { pet: { nome: 'Mel' }, activities: [], medication: [] } });
+        const serialized = JSON.stringify(result);
+        expect(serialized).toContain('Nenhuma refeição vinculada');
+        expect(serialized).toContain('Nenhuma atividade vinculada');
+        expect(serialized).toContain('Nenhuma medicação vinculada');
+        expect(serialized).not.toContain('Medicação 1 e Medicação 2.');
+    });
 }

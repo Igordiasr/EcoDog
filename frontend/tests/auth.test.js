@@ -33,4 +33,8 @@ describe('Cadastro de tutor', () => {
     it('permite cadastro sem complemento', () => {
         expect(registrationAddressData({ ...fields, complemento: undefined }).complemento).toBe('');
     });
+    it('valida senha e telefone conforme o contrato de cadastro', () => {
+        expect(() => registrationData({ ...fields, senha: '1234567', 'confirmacao-de-senha': '1234567' })).toThrow('8 e 100');
+        expect(() => registrationData({ ...fields, telefone: '123' })).toThrow('10 ou 11');
+    });
 });

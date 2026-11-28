@@ -31,9 +31,20 @@ export function App({ api = authApi, holidayCalendar = unconfiguredHolidayCalend
     }, [api]);
     useEffect(() => {
         if (!session?.expiresAt) return;
-        const timer = setTimeout(expireSession, Math.max(0, session.expiresAt - Date.now()));
-        return () => clearTimeout(timer);
-    }, [expireSession, session]);
+        let active = true;
+        let expiryTimer;
+        const timer = setTimeout(async () => {
+            if (!api.refresh) { expireSession(); return; }
+            try {
+                const renewed = await api.refresh();
+                if (active && renewed) setSession(renewed);
+                else if (active) expiryTimer = setTimeout(expireSession, Math.max(0, session.expiresAt - Date.now()));
+            } catch {
+                if (active) expiryTimer = setTimeout(expireSession, Math.max(0, session.expiresAt - Date.now()));
+            }
+        }, Math.max(0, session.expiresAt - Date.now() - (api.refresh ? 30000 : 0)));
+        return () => { active = false; clearTimeout(timer); clearTimeout(expiryTimer); };
+    }, [api, expireSession, session]);
     return <>
     {import.meta.env.DEV && <DevelopmentNav />}
     <Routes>

@@ -164,12 +164,14 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
     const [message, setMessage] = useState(location.state?.message || '');
     const [activityIndex, setActivityIndex] = useState(0);
     const [monitorSaved, setMonitorSaved] = useState({});
+    const [monitorObservationWarning, setMonitorObservationWarning] = useState(null);
     const monitorSavedRef = useRef({});
     useEffect(() => {
         monitorSavedRef.current = {};
         setMonitorSaved({});
+        setMonitorObservationWarning(null);
         setFields(values => Object.fromEntries(Object.entries(values).filter(([key]) => !key.startsWith('monitor.'))));
-    }, [id, monitorPetId, session?.token, monitorFeed.day]);
+    }, [id, monitorPetId, session?.id, session?.profile, monitorFeed.day]);
     useEffect(() => { setActivityIndex(0); }, [id]);
     const [confirmAction, setConfirmAction] = useState(null);
     const [allergies, setAllergies] = useState([]);
@@ -545,6 +547,13 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
                 setMessage('Selecione uma opção válida para este registro.');
                 return;
             }
+            // The current API overwrites observations on positive outcomes. Do not
+            // send a write that would silently discard the monitor's text.
+            if (!preview && record.monitorRecord && record.monitorRecord.kind !== 'observation' && values.observacoes?.trim() &&
+                ['Participou', 'Se alimentou', 'Tomou'].includes(values.participacao || values.refeicao || values.medicacao)) {
+                setMonitorObservationWarning({ key, text: `${record.monitorRecord.name}: ${values.observacoes.trim()}`, error: '' });
+                return;
+            }
             if (preview && import.meta.env.DEV) {
                 monitorSavedRef.current = { ...monitorSavedRef.current, [key]: { values: { ...values }, local: true } };
                 setMonitorSaved(monitorSavedRef.current);
@@ -557,8 +566,15 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
             }
             void monitorFeed.save(record.monitorRecord, values).then(saved => {
                 if (!saved) return;
-                monitorSavedRef.current = { ...monitorSavedRef.current, [key]: saved };
-                setMonitorSaved(monitorSavedRef.current);
+                if (record.monitorRecord.kind === 'observation') {
+                    setFields(current => ({ ...current, [`monitor.${key}.observacoes`]: '' }));
+                } else {
+                    monitorSavedRef.current = { ...monitorSavedRef.current, [key]: saved };
+                    setMonitorSaved(monitorSavedRef.current);
+                    if (values.observacoes?.trim() && saved.values.observacoes !== values.observacoes.trim()) {
+                        setMonitorObservationWarning({ key, text: `${record.monitorRecord.name}: ${values.observacoes.trim()}`, saved: true, error: '' });
+                    }
+                }
                 setMessage('Registro salvo no sistema.');
             }).catch(error => setMessage(error.message));
             return;
@@ -1104,6 +1120,28 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
     {(screen || id === 'TL15') && (message || busy) && <div className="status-message" role={busy || message === 'Registro salvo no sistema.' ? 'status' : 'alert'} aria-live={busy || message === 'Registro salvo no sistema.' ? 'polite' : 'assertive'}>{busy ? 'Aguarde…' : userFeedback(message, 'Não foi possível concluir a ação. Confira as informações e tente novamente.')}<button type="button" aria-label="Fechar mensagem" onClick={() => setMessage('')}>×</button></div>}
     {id === 'TL14' && <ManagementCalendarDialogs calendar={managementCalendar}/>}
     {id === 'TL06' && <PetCatalogDialog catalog={petHealthCatalog}/>}
+    {id === 'TL10' && monitorObservationWarning && <Modal title="Observação não preservada" onClose={() => setMonitorObservationWarning(null)}>
+      <div className="dialog-content">
+        <h2>Registre a observação separadamente</h2>
+        <p>{monitorObservationWarning.saved ? 'O resultado foi salvo, mas o servidor não preservou a observação informada.' : 'O servidor não preserva observações ao marcar participação, refeição ou medicação como concluída. Nenhum resultado foi salvo ainda.'}</p>
+        <p>Prepare o texto abaixo em Observações gerais e salve-o{monitorObservationWarning.saved ? '.' : '; depois salve o resultado do cuidado.'} A observação geral não fica vinculada ao registro individual.</p>
+        <label>Observação geral<textarea className="design-input" maxLength={200} value={monitorObservationWarning.text} onChange={event => setMonitorObservationWarning(current => ({ ...current, text: event.target.value, error: '' }))}/></label>
+        {monitorObservationWarning.error && <p role="alert">{monitorObservationWarning.error}</p>}
+        <div className="dialog-actions"><button type="button" onClick={() => setMonitorObservationWarning(null)}>Continuar editando</button><button type="button" onClick={() => {
+            const generalKey = 'monitor.observation-day.observacoes';
+            const existing = (fields[generalKey] || '').trim();
+            const text = monitorObservationWarning.text.trim();
+            const combined = [existing, text].filter(Boolean).join('\n');
+            if (!text || combined.length > 200) {
+                setMonitorObservationWarning(current => ({ ...current, error: 'Informe uma observação de até 200 caracteres, incluindo qualquer rascunho já existente.' }));
+                return;
+            }
+            setFields(current => ({ ...current, [generalKey]: combined, [`monitor.${monitorObservationWarning.key}.observacoes`]: '' }));
+            setMonitorObservationWarning(null);
+            setMessage('Rascunho preparado em Observações gerais. Salve-o antes de registrar o resultado do cuidado.');
+        }}>Preparar observação geral</button></div>
+      </div>
+    </Modal>}
     {id === 'TL12' && !preview && dailyActivities.detailsPet && <Modal title={`Detalhes de ${dailyActivities.detailsPet.nome}`} onClose={dailyActivities.closePet}>
       <div className="dialog-content"><h2>{dailyActivities.detailsPet.nome}</h2>
         {dailyActivities.detailsError ? <p role="alert">{dailyActivities.detailsError}</p> : !dailyActivities.details ? <p role="status">Carregando detalhes…</p> : <>

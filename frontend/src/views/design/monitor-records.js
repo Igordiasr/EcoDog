@@ -22,7 +22,7 @@ export function monitorRecordKey(node) {
 // Populate the existing prototype templates without changing their layout or styles.
 export function integratedMonitorDesign(root, feed) {
     const data = feed.data;
-    const meal = a => /REFEICAO|ALIMENTACAO|RACAO/.test((a.categoriaAtividade || '').toUpperCase());
+    const meal = a => /REFEICAO|ALIMENTACAO|RACAO/.test((a.categoriaAtividade || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase());
     const cloneRecord = (template, record, kind) => {
         const id = kind === 'medication' ? record.idMedicacaoDoDia : record.idParticipacaoDoPet;
         const state = record.status || record.situacao;
@@ -38,18 +38,17 @@ export function integratedMonitorDesign(root, feed) {
         if (/^Foto (de |do pet)/.test(node.name || '')) {
             return petPhotoDesign(node, data?.pet.fotoUrl, data?.pet.nome);
         }
-        if (['Alimentação', 'Atividades', 'Medicações'].includes(node.name)) {
+        if (['Alimentação', 'Atividades', 'Medicações'].includes(node.name) && nodes(node).some(isMonitorRecord)) {
             const template = nodes(node).find(isMonitorRecord);
             const kind = node.name === 'Medicações' ? 'medication' : node.name === 'Alimentação' ? 'meal' : 'activity';
             const records = !data ? [] : kind === 'medication' ? data.medication : data.activities.filter(a => meal(a) === (kind === 'meal'));
-            const templates = nodes(node).filter(isMonitorRecord);
-            const unavailable = templates.map((t, index) => {
-                const placeholder = cloneRecord(template, kind === 'medication' ? { idMedicacaoDoDia: `unavailable-${index}`, nomeMedicacao: 'Medicação não vinculada', status: 'PENDENTE' } : { idParticipacaoDoPet: `unavailable-${index}`, nomeAtividade: kind === 'meal' ? content(nodes(findDesignNode(t, 'Identificação do registro'))[0]) : 'Atividade não vinculada', situacao: 'PENDENTE' }, kind);
-                const clear = n => ({ ...n, children: n.name === 'Status' ? [feed.loading ? 'Carregando registros do pet…' : 'Sem vínculo no agendamento de hoje'] : n.children?.map(c => typeof c === 'string' ? c : clear(c)) });
-                return { ...clear(placeholder), monitorRecord: { ...placeholder.monitorRecord, unavailable: true } };
-            });
-            // Keep input controls visible even when the backend has no scheduled records.
-            return { ...node, children: [...(node.children || []).filter(c => typeof c === 'string' || !isMonitorRecord(c)), ...(records.length && template ? records.map(r => cloneRecord(template, r, kind)) : unavailable)] };
+            const emptyMessage = feed.loading ? 'Carregando registros do pet…' : feed.error ? 'Não foi possível carregar os registros.' : {
+                meal: 'Nenhuma refeição vinculada ao agendamento de hoje.',
+                activity: 'Nenhuma atividade vinculada ao agendamento de hoje.',
+                medication: 'Nenhuma medicação vinculada ao agendamento de hoje.',
+            }[kind];
+            const empty = { tag: 'p', id: `monitor-empty-${kind}`, name: 'Registros indisponíveis', className: 'w-full text-[var(--text)]', children: [emptyMessage] };
+            return { ...node, children: [...(node.children || []).filter(c => typeof c === 'string' || !isMonitorRecord(c)), ...(records.length && template ? records.map(r => cloneRecord(template, r, kind)) : [empty])] };
         }
         if (node.name === 'Observações gerais') return { ...node, monitorRecord: { kind: 'observation', unavailable: !!feed.blockedReason }, children: node.children?.map(visit) };
         if (!nodes(node).length && content(node).includes('Mariana Souza')) return { ...node, children: [content(node).startsWith('Responsável:') ? 'Responsável: monitor autenticado' : 'Preencha os cuidados e as observações do pet durante o dia.'] };

@@ -18,8 +18,8 @@ export function registrationData(fields) {
         const sum = [...cpf.slice(0, length)].reduce((total, digit, index) => total + Number(digit) * (length + 1 - index), 0);
         if ((sum * 10 % 11 % 10) !== Number(cpf[length])) throw new Error('Informe um CPF válido.');
     }
-    if (!telefone || telefone.length > 20) throw new Error('Informe o telefone com DDD.');
-    if (senha.length < 6 || senha.length > 100) throw new Error('A senha deve ter entre 6 e 100 caracteres.');
+    if (!/^\d{10,11}$/.test(telefone)) throw new Error('Informe o telefone com DDD e 10 ou 11 dígitos.');
+    if (senha.length < 8 || senha.length > 100) throw new Error('A senha deve ter entre 8 e 100 caracteres.');
     if (senha !== fields['confirmacao-de-senha']) throw new Error('Confira a confirmação de senha.');
     return { nome, sobrenome, email, cpf, telefone, senha };
 }

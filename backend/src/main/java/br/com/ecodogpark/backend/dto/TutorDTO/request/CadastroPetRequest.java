@@ -50,6 +50,8 @@ public record CadastroPetRequest(
         @NotNull
         Boolean convenio,
 
+        String fotoUrl,
+
         @Schema(description = "Vacinas associadas ao pet")
         @NotNull
         List<@Valid CadastroVacinaPetRequest> vacinasDoPet,

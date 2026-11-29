@@ -90,7 +90,7 @@ export async function requestJson(baseUrl, path, options = {}, signal, request) 
     }
     throw new HttpError(0, 'Não foi possível conectar ao sistema.');
   }
-  if (response.status === 204) return null;
+  if (response.status === 204 || (response.status === 202 && !response.data)) return null;
   let body;
   try {
     body = typeof response.data === 'string' ? JSON.parse(response.data) : response.data;

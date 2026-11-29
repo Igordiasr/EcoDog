@@ -47,6 +47,17 @@ export function createAuthApi(baseUrl, { storage = globalThis.sessionStorage, re
             if (!isUuid(user?.id) || typeof user.nome !== 'string' || typeof user.email !== 'string') throw new Error('Resposta de cadastro inesperada.');
             return user;
         },
+        async requestPasswordReset(email) {
+            await requestJson(baseUrl, '/auth/esqueci-senha', { method: 'POST', body: { email } }, undefined, request);
+        },
+        async resetPassword(token, novaSenha) {
+            try {
+                await requestJson(baseUrl, '/auth/redefinir-senha', { method: 'POST', body: { token, novaSenha } }, undefined, request);
+            } catch (error) {
+                if (error instanceof HttpError && error.status === 400) throw new HttpError(400, 'Não foi possível redefinir a senha. O link pode ser inválido, ter expirado ou já ter sido usado.');
+                throw error;
+            }
+        },
         async logout() { clear(); },
     };
 }

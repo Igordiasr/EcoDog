@@ -27,24 +27,24 @@ public final class PlanoMapper {
 
     public static PlanoResponse paraResponse(ServicosEntity servico) {
         return new PlanoResponse(
-                servico.getId(),
+                servico.getIdServico(),
                 servico.getNome(),
-                servico.getCategoriaEnum(),
-                servico.getModalidadeEnum(),
-                servico.getFrequenciaInteger(),
+                servico.getCategoria(),
+                servico.getModalidade(),
+                servico.getFrequencia(),
                 servico.getValor(),
                 servico.getStatus()
         );
     }
 
     private static void preencherDadosCadastrais(ServicosEntity servico, String nome,
-                                                  CategoriaServico categoria,
-                                                  ModalidadeServico modalidade,
-                                                  Integer frequencia, BigDecimal valor) {
+                                                  String categoria,
+                                                  String modalidade,
+                                                  String frequencia, BigDecimal valor) {
         servico.setNome(nome.trim());
-        servico.setCategoriaEnum(categoria);
-        servico.setModalidadeEnum(modalidade);
-        servico.setFrequenciaInteger(frequencia);
+        servico.setCategoria(categoria);
+        servico.setModalidade(modalidade);
+        servico.setFrequencia(frequencia);
         servico.setValor(valor);
     }
 }

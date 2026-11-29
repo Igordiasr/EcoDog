@@ -4,5 +4,11 @@ import br.com.ecodogpark.backend.enums.CategoriaServico;
 import br.com.ecodogpark.backend.enums.ModalidadeServico;
 import java.math.BigDecimal;
 
-public record PlanoResponse(Long id, String nome, CategoriaServico categoria,
-        ModalidadeServico modalidade, Integer frequencia, BigDecimal valor, Boolean status) {}
+public record PlanoResponse(
+        Integer id,
+        String nome,
+        String categoria,
+        String modalidade,
+        String frequencia,
+        BigDecimal valor,
+        Boolean status) {}

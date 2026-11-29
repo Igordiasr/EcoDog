@@ -33,6 +33,7 @@ import { currentBookingMonthOffset } from '../design/calendar';
 import { PetHealthSection } from './PetHealthSection';
 import { PetPhoto } from './PetPhoto';
 import { AdminPlanServices } from './AdminPlanServices';
+import { StructureActivities } from './StructureActivities';
 export const DesignContext = createContext(null);
 const labels = new Set(['Entrar', 'Cadastrar', 'INÍCIO', 'SOBRE', 'ESTRUTURA', 'ENTRAR', 'CADASTRE-SE', 'Meus Pets', 'Agendamento', 'Dashboard geral', 'Calendário', 'Usuários', 'Clientes', 'Planos', 'Adicionar Pet', 'Agendar', 'Salvar', 'Salvar alterações', 'Cancelar', 'Voltar', 'Editar', 'Excluir', 'Ver diário', 'Criar usuário', 'Criar Plano', 'Vincular Plano', 'Criar meta', 'Editar meta', 'Adicionar receita', 'Registrar pagamento', 'Adicionar', 'Adicionar foto', 'Adicionar alergia', 'Registrar entrada', 'Registrar saída', 'Entrada registrada', 'Saída registrada', 'Atividades', 'Detalhes', 'Ver detalhes', 'Concluído', 'CONCLUÍDOS', 'Desativar', 'Ativar', 'Alterar', 'Adicionar atividade', 'Continuar', 'Avançar', 'Anterior', 'Próximo', 'Enviar', 'Entendi', 'Fechar', 'Voltar para Meus Pets', 'Salvar meta', 'Selecionar meta', '←', '→', '×']);
 const stripPosition = (c) => c.replace(/(?:^|\s)(?:absolute|left-\S+|top-\S+)/g, ' ').trim();
@@ -45,6 +46,8 @@ export function DesignRenderer({ node, ancestors = [], root = false, inert = fal
     const value = content(node);
     const childNodes = nodes(node);
     const parent = ancestors.at(-1);
+    if (!inert && ctx.screen === 'TL09' && ['dxjWO', 'yqTjv'].includes(node.id || ''))
+        return <StructureActivities index={ctx.activityIndex || 0} mobile={ctx.mobile} onNavigate={label => ctx.action(label, node, ancestors)}/>;
     if (name === 'Serviços administrativos integrados') return <AdminPlanServices session={ctx.session}/>;
     if (ctx.screen === 'TL02' && ['YtHBL', 'PaegW'].includes(node.id)) return <div className="auth-links"><Link to="/cadastro">Não tem login? Cadastre-se</Link><Link to="/esqueceu-senha">Esqueceu a senha?</Link></div>;
     if (!inert && ctx.screen === 'TL06' && ['Pet records', 'Pet allergies'].includes(name)) return <PetHealthSection key={node.id} kind={name === 'Pet allergies' ? 'alergias' : node.id === 'pet-vacinas' ? 'vacinas' : 'medicamentos'} ctx={ctx}/>;
@@ -187,11 +190,6 @@ export function DesignRenderer({ node, ancestors = [], root = false, inert = fal
         props['aria-label'] = `Imagem ${node.slide.index + 1}${node.slide.active ? ', selecionada' : ''}`;
     }
     const namedArrow = /^(?:arrow|chevron)-(left|right|up|down)$/.exec(name);
-    if (!inert && ctx.screen === 'TL09' && ['A1e4J', 'vCdKM', 'ow7Lb', 'mb4qQ'].includes(node.id || '')) {
-        const previous = ['A1e4J', 'ow7Lb'].includes(node.id || '');
-        const label = previous ? 'Atividade anterior' : 'Próxima atividade';
-        return <button {...props} type="button" className={`${className} design-button`} aria-label={label} disabled={previous ? (ctx.activityIndex || 0) === 0 : ctx.activityIndex === 2} onClick={() => ctx.action(label, node, ancestors)}><ArrowIcon direction={previous ? 'left' : 'right'}/></button>;
-    }
     if (namedArrow)
         return <span {...props} className={`${className} arrow-icon-slot`}><ArrowIcon direction={namedArrow[1]}/></span>;
     if (node.tag === 'img' && /^(botao-(prev|next)(-mes)?|btn-(anterior|proximo))$/.test(parent?.name || '')) {

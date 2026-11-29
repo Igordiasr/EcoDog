@@ -19,7 +19,7 @@ import { validatePetForm, validatePetPhoto } from '../../models/pet-validation';
 import { unconfiguredHolidayCalendar } from '../../models/holidays';
 import { clearBookingDraft, draftDatesForCalendar, markBookingDraftReady, readBookingDraft, saveBookingDraft } from '../../viewmodels/booking-draft';
 import { structureBookingDesign } from '../design/structure-booking';
-import { structureActivities, structureActivityDesign } from '../design/structure-activities';
+import { structureActivities } from '../design/structure-activities';
 import { ActivityCatalogDetails } from '../components/ActivityCatalogDetails';
 import { isMonitorRecord, monitorRecordKey, monitorRecordValues, monitorRecordDesign, monitorRecordLocked, monitorOptions, integratedMonitorDesign } from '../design/monitor-records';
 import { useMonitorFeed } from '../../viewmodels/use-monitor-feed';
@@ -1020,8 +1020,6 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
             return { ...node, tag: 'img', src: photo, decorative: false };
         if (node.name === 'Vínculo' && fields.pesquisa && !content(node).toLowerCase().includes(fields.pesquisa.toLowerCase()))
             return { ...node, className: 'hidden', children: [] };
-        if (id === 'TL09' && ['dxjWO', 'yqTjv'].includes(node.id || ''))
-            return structureActivityDesign({ ...node, children }, activityIndex);
         if (id === 'TL10' && isMonitorRecord(node))
             return monitorRecordDesign({ ...node, children }, fields, monitorSaved[monitorRecordKey(node)]);
         if (id === 'TL07')

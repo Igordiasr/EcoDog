@@ -3,6 +3,7 @@ package br.com.ecodogpark.backend.repository;
 import br.com.ecodogpark.backend.dto.DashboardDTO.response.GraficoContratosPorServicoResponse;
 import br.com.ecodogpark.backend.dto.DashboardDTO.response.NovosServicosMensaisResponse;
 import br.com.ecodogpark.backend.dto.DashboardDTO.response.PlanosAtivosResponse;
+import br.com.ecodogpark.backend.dto.QuantidadeDiariasResponse;
 import br.com.ecodogpark.backend.entity.ContratosEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -10,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 public interface ContratoRepository extends JpaRepository<ContratosEntity, Long> {
     @Query("""
@@ -61,4 +63,57 @@ public interface ContratoRepository extends JpaRepository<ContratosEntity, Long>
     )
     """)
     Long contarContratosInativos();
+
+    boolean existsByPetFkUsuarioIdUsuarioAndSituacaoIn(UUID idUsuario, List<String> situacoes);
+
+    @Query("""
+        SELECT c FROM ContratosEntity c
+        JOIN FETCH c.pet p
+        JOIN FETCH p.fkUsuario u
+        JOIN FETCH c.servico s
+        WHERE c.situacao = 'ATIVO'
+          AND c.dataInicio <= :hoje
+          AND c.dataFim >= :hoje
+    """)
+    List<ContratosEntity> buscarContratosParaListaClientes(@Param("hoje") LocalDate hoje);
+
+    @Query(value = """
+        SELECT new br.com.ecodogpark.backend.dto.QuantidadeDiariasResponse(
+            c.idContrato AS idContrato,
+            COUNT(DISTINCT a.idAgendamentos) AS quantidade
+        )
+        FROM ContratosEntity c
+        LEFT JOIN AgendamentosEntity a
+            ON a.fkPet.idPet = c.pet.idPet
+            AND a.servico = c.servico.categoria
+            AND CAST(a.dataEntrada as LocalDate)
+                BETWEEN c.dataInicio AND c.dataFim
+            AND a.situacao <> br.com.ecodogpark.backend.enums.SituacaoAgendamento.CANCELADO
+        WHERE c.idContrato IN (:idsContratos)
+          AND c.servico.categoria IN ('HOTEL', 'DAYUSE')
+        GROUP BY c.idContrato
+    """)
+    List<QuantidadeDiariasResponse> contarDiariasPorContrato(
+            @Param("idsContratos") List<Long> idsContratos
+    );
+
+    @Query("""
+    SELECT c
+    FROM ContratosEntity c
+    JOIN FETCH c.pet p
+    JOIN FETCH c.servico s
+    WHERE p.idPet IN :idsPets
+      AND c.situacao = 'ATIVO'
+    ORDER BY p.nome ASC, c.dataInicio DESC
+""")
+    List<ContratosEntity> buscarContratosDosPetsParaGerenciamento(@Param("idsPets") List<UUID> idsPets);
+
+    @Query("""
+        SELECT COUNT(c) > 0
+        FROM ContratosEntity c
+        WHERE c.pet.idPet = :idPet
+          AND c.servico.modalidade = 'PLANO'
+          AND c.situacao IN ('ATIVO', 'PENDENTE')
+""")
+    boolean existePlanoAtivoOuPendente(@Param("idPet") UUID idPet);
 }

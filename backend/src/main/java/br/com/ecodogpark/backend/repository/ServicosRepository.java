@@ -15,4 +15,5 @@ public interface ServicosRepository extends JpaRepository<ServicosEntity, Long> 
     default Optional<ServicosEntity> findById(Integer id) {
         return findById(id.longValue());
     }
+    List<ServicosEntity> findByStatusTrueOrderByNomeAsc();
 }

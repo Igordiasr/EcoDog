@@ -142,11 +142,11 @@ export function ResetPasswordPage({ api }) {
     </div>;
 }
 
-export function MyProfile({ session, onLogout, onClose }) {
+export function MyProfile({ session, onLogout, onClose, onSessionExpired }) {
     const [state, setState] = useState({ loading: true }), [attempt, setAttempt] = useState(0);
     const [tab, setTab] = useState('dados'), [fields, setFields] = useState({}), [password, setPassword] = useState({});
     const [cepChanged, setCepChanged] = useState(false), [addressStatus, setAddressStatus] = useState('');
-    const [busy, setBusy] = useState(false), [message, setMessage] = useState(''), [error, setError] = useState('');
+    const [busy, setBusy] = useState(false), [message, setMessage] = useState(''), [error, setError] = useState(''), [logoutError, setLogoutError] = useState('');
     const fieldsRef = useRef(fields), saving = useRef(false);
     fieldsRef.current = fields;
     const baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
@@ -155,7 +155,7 @@ export function MyProfile({ session, onLogout, onClose }) {
         const controller = new AbortController(); setState({ loading: true });
         loadCurrentUser(baseUrl, session, controller.signal)
             .then(user => { if (!controller.signal.aborted) { setState({ user }); setFields({ ...user, ...(user.endereco || {}) }); } })
-            .catch(error => { if (!controller.signal.aborted) { setState({ error: error.message, status: error.status }); if (error.status === 401) void onLogout(); } });
+            .catch(error => { if (!controller.signal.aborted) { setState({ error: error.message, status: error.status }); if (error.status === 401) onSessionExpired?.(); } });
         return () => controller.abort();
     }, [session?.token, session?.id, session?.profile, attempt, baseUrl]);
     const cep = (fields.cep || '').replace(/\D/g, '');
@@ -193,10 +193,16 @@ export function MyProfile({ session, onLogout, onClose }) {
             }
         } catch (error) {
             setError(error.message);
-            if (error.status === 401) void onLogout();
+            if (error.status === 401) onSessionExpired?.();
         } finally { saving.current = false; setBusy(false); }
     };
     const changeTab = next => { setTab(next); setPassword({}); setError(''); setMessage(''); };
+    const logout = async () => {
+        setBusy(true); setLogoutError('');
+        try { await onLogout(); }
+        catch { setLogoutError('Não foi possível sair da conta. Tente novamente.'); }
+        finally { setBusy(false); }
+    };
     const field = (key, label, options = {}) => <label className={`profile-field profile-field-${key}`}>{label}<input className="design-input" name={key} type={options.type || 'text'} maxLength={options.maxLength} required={key !== 'complemento'} inputMode={key === 'cep' ? 'numeric' : undefined} autoComplete={options.autoComplete} value={fields[key] || ''} onChange={event => {
         const value = key === 'cep' ? event.target.value.replace(/\D/g, '').slice(0, 8).replace(/^(\d{5})(\d)/, '$1-$2') : event.target.value;
         if (key === 'cep') setCepChanged(true);
@@ -228,8 +234,9 @@ export function MyProfile({ session, onLogout, onClose }) {
                 {!isTutor && <p className="profile-warning" role="status">A alteração de {tab === 'dados' ? 'telefone' : 'senha'} ainda não está disponível para este acesso no backend. Nenhuma alteração será salva.</p>}
                 {error && <p role="alert">{error}</p>}{message && <p role="status">{message}</p>}
             </div>
-            <footer className="profile-footer"><div className="profile-actions"><button type="button" disabled={busy} onClick={onClose}>Cancelar</button><button type="submit" disabled={busy || !isTutor || addressStatus === 'Consultando CEP…'}>{busy ? 'Salvando…' : tab === 'dados' ? 'Salvar alterações' : 'Atualizar senha'}</button></div>{tab === 'dados' && isTutor && <p className="profile-help">As alterações serão aplicadas à sua conta.</p>}<button type="button" className="profile-logout" disabled={busy} onClick={onLogout}>Sair da conta</button></footer>
+            <footer className="profile-footer"><div className="profile-actions"><button type="button" disabled={busy} onClick={onClose}>Cancelar</button><button type="submit" disabled={busy || !isTutor || addressStatus === 'Consultando CEP…'}>{busy ? 'Salvando…' : tab === 'dados' ? 'Salvar alterações' : 'Atualizar senha'}</button></div>{tab === 'dados' && isTutor && <p className="profile-help">As alterações serão aplicadas à sua conta.</p>}<button type="button" className="profile-logout" disabled={busy} onClick={logout}>Sair da conta</button></footer>
         </form>}
-        {!canShowForm && !state.loading && <div className="profile-footer"><button type="button" className="profile-logout" onClick={onLogout}>Sair da conta</button></div>}
+        {!canShowForm && !state.loading && <div className="profile-footer"><button type="button" className="profile-logout" disabled={busy} onClick={logout}>Sair da conta</button></div>}
+        {logoutError && <p role="alert">{logoutError}</p>}
     </section>;
 }

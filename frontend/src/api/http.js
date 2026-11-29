@@ -46,7 +46,7 @@ function injectedFetchAdapter(request) {
       method: config.method.toUpperCase(),
       headers: config.headers?.toJSON?.() ?? config.headers,
       ...(config.data !== undefined ? { body: config.data } : {}),
-      credentials: 'omit',
+      credentials: config.withCredentials ? 'include' : 'omit',
       signal: config.signal,
     });
     return {
@@ -76,7 +76,7 @@ export async function requestJson(baseUrl, path, options = {}, signal, request) 
       headers: { Accept: 'application/json', ...(hasBody ? { 'Content-Type': 'application/json' } : {}), ...options.headers },
       ...(hasBody ? { data: JSON.stringify(options.body) } : {}),
       signal,
-      withCredentials: false,
+      withCredentials: options.withCredentials === true,
       timeout: 20000,
       responseType: 'text',
       transformResponse: [(data) => data],

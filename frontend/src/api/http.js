@@ -46,7 +46,7 @@ function injectedFetchAdapter(request) {
       method: config.method.toUpperCase(),
       headers: config.headers?.toJSON?.() ?? config.headers,
       ...(config.data !== undefined ? { body: config.data } : {}),
-      credentials: 'omit',
+      credentials: config.withCredentials ? 'include' : 'omit',
       signal: config.signal,
     });
     return {
@@ -76,7 +76,7 @@ export async function requestJson(baseUrl, path, options = {}, signal, request) 
       headers: { Accept: 'application/json', ...(hasBody ? { 'Content-Type': 'application/json' } : {}), ...options.headers },
       ...(hasBody ? { data: JSON.stringify(options.body) } : {}),
       signal,
-      withCredentials: false,
+      withCredentials: options.withCredentials === true,
       timeout: 20000,
       responseType: 'text',
       transformResponse: [(data) => data],
@@ -90,7 +90,7 @@ export async function requestJson(baseUrl, path, options = {}, signal, request) 
     }
     throw new HttpError(0, 'Não foi possível conectar ao sistema.');
   }
-  if (response.status === 204) return null;
+  if (response.status === 204 || (response.status === 202 && !response.data)) return null;
   let body;
   try {
     body = typeof response.data === 'string' ? JSON.parse(response.data) : response.data;

@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+@Schema(description = "Dados de entrada para o cadastro de endereço de um tutor")
 public record EnderecoRequest(
         @Schema(description = "Rua", example = "Rua das Flores")
         @NotBlank @Size(max = 150)

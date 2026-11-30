@@ -67,7 +67,7 @@ public class AgendamentoMapper {
     public static OrcamentoResponse paraOrcamentoResponse(ServicosEntity servico, List<PetsEntity> pets, List<LocalDate> datas, BigDecimal valorTotal) {
         return new OrcamentoResponse(
                 servico.getNome(),
-                servico.getModalidade(),
+                servico.getModalidade().toString(),
                 pets.stream().map(PetsEntity::getNome).toList(),
                 datas,
                 valorTotal

@@ -6,10 +6,12 @@ import br.com.ecodogpark.backend.dto.DashboardDTO.response.*;
 import br.com.ecodogpark.backend.entity.MetasEntity;
 import br.com.ecodogpark.backend.entity.MovimentacoesEntity;
 import br.com.ecodogpark.backend.entity.ServicosEntity;
+import br.com.ecodogpark.backend.enums.CategoriaServico;
 import br.com.ecodogpark.backend.mapper.DashboardMapper;
 import br.com.ecodogpark.backend.repository.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
@@ -28,7 +30,7 @@ public class DashboardService {
     private final MovimentacoesRepository movimentacoesRepository;
     private final MetaRepository metaRepository;
     private final AgendamentoRepository agendamentoRepository;
-    private final ServicoRepository servicoRepository;
+    private final ServicosRepository servicoRepository;
     private final CalendarioRepository calendarioRepository;
 
     public DashboardService(
@@ -36,7 +38,7 @@ public class DashboardService {
             MovimentacoesRepository movimentacoesRepository,
             MetaRepository metaRepository,
             AgendamentoRepository agendamentoRepository,
-            ServicoRepository servicoRepository,
+            ServicosRepository servicoRepository,
             CalendarioRepository calendarioRepository
     ) {
         this.contratoRepository = contratoRepository;
@@ -64,6 +66,7 @@ public class DashboardService {
                 kpiReceitas,
                 planosAtivos,
                 quantidadePetsAgendados,
+                quantidadePetsAgendados.agendamentosPorServico(),
                 graficoReceita,
                 graficoNovosServicos,
                 graficoContratosPorServico,
@@ -77,17 +80,38 @@ public class DashboardService {
     }
 
     public List<MetaParaListaResponse> buscarMetas(LocalDate mesReferencia, String servico) {
-        LocalDate inicioMes = mesReferencia.withDayOfMonth(1);
-        return metaRepository.buscarMetaPorMesEServico(inicioMes, servico.toUpperCase()).stream().map(DashboardMapper::metaParaMetaParaLista).toList();
+        CategoriaServico servicoEnum;
+        try {
+            servicoEnum = CategoriaServico.valueOf(servico.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Categoria de serviço inválida");
+        }
+        return metaRepository.buscarMetaPorMesEServico(mesReferencia, servicoEnum).stream().map(DashboardMapper::metaParaMetaParaLista).toList();
     }
 
+    @Transactional
     public ManipulacaoMetaResponse cadastrarMeta(ManipulacaoMetaRequest novaMeta) {
-        return DashboardMapper.metaParaManipulacaoMetaResponse(metaRepository.save(DashboardMapper.criarMetaParaEntity(novaMeta)));
+        MetasEntity meta = DashboardMapper.criarMetaParaEntity(novaMeta);
+        meta.setServicos(buscarServicoDaMeta(novaMeta));
+        return DashboardMapper.metaParaManipulacaoMetaResponse(metaRepository.save(meta));
     }
 
+    @Transactional
     public ManipulacaoMetaResponse atualizarMeta(ManipulacaoMetaRequest meta, Long id) {
-        if (!metaRepository.existsById(id)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Meta não encontrada");
-        return DashboardMapper.metaParaManipulacaoMetaResponse(metaRepository.save(DashboardMapper.incluirIdMeta(meta, id)));
+        MetasEntity existente = metaRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Meta não encontrada"));
+        existente.setMesReferencia(meta.mesReferencia());
+        existente.setValor(meta.valor());
+        existente.setServicos(buscarServicoDaMeta(meta));
+        return DashboardMapper.metaParaManipulacaoMetaResponse(metaRepository.save(existente));
+    }
+
+    private ServicosEntity buscarServicoDaMeta(ManipulacaoMetaRequest meta) {
+        if (meta.servico() == null || meta.servico().getIdServico() == null || meta.servico().getIdServico() <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe um serviço válido");
+        }
+        return servicoRepository.findById(meta.servico().getIdServico())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Serviço não encontrado"));
     }
 
     public List<MovimentacaoPendenteResponse> buscarMovimentacoesPendentes() {
@@ -110,21 +134,21 @@ public class DashboardService {
     private List<KpiReceitasResponse> montarKPIReceitas(LocalDate hoje) {
         LocalDate inicioMes = hoje.withDayOfMonth(1);
 
-        Map<String, BigDecimal> recebido = DashboardMapper.transformarValorPorServicoEmMap(
+        Map<CategoriaServico, BigDecimal> recebido = DashboardMapper.transformarValorPorServicoEmMap(
                 movimentacoesRepository.buscarTotalRecebidoPorServico(inicioMes, hoje)
         );
-        Map<String, BigDecimal> metas = DashboardMapper.transformarValorPorServicoEmMap(
+        Map<CategoriaServico, BigDecimal> metas = DashboardMapper.transformarValorPorServicoEmMap(
                 metaRepository.buscarMetasPorServico(inicioMes, inicioMes.plusMonths(1))
         );
 
-        return List.of("CRECHE", "HOTEL", "DAYUSE").stream()
+        return List.of(CategoriaServico.CRECHE, CategoriaServico.HOTEL, CategoriaServico.DAYUSE).stream()
                 .map(cat -> {
                     BigDecimal acumulado = recebido.getOrDefault(cat, BigDecimal.ZERO);
                     BigDecimal meta = metas.getOrDefault(cat, BigDecimal.ZERO);
                     BigDecimal percentual = meta.signum() == 0
                             ? BigDecimal.ZERO
                             : acumulado.multiply(BigDecimal.valueOf(100)).divide(meta, 1, RoundingMode.HALF_UP);
-                    return new KpiReceitasResponse(cat, acumulado, meta, percentual);
+                    return new KpiReceitasResponse(cat.name(), acumulado, meta, percentual);
                 }).toList();
     }
 
@@ -182,7 +206,7 @@ public class DashboardService {
         Long contratosInativos = contratoRepository.contarContratosInativos();
 
         List<GraficoContratosPorServicoResponse> listaContratosPorServico = new ArrayList<>(contratosAtivos);
-        listaContratosPorServico.add(new GraficoContratosPorServicoResponse("Inativos", contratosInativos));
+        listaContratosPorServico.add(new GraficoContratosPorServicoResponse(CategoriaServico.INATIVOS, contratosInativos));
 
         return listaContratosPorServico;
     }

@@ -45,8 +45,4 @@ public class AtividadesDoDiaController {
         atividadesDoDiaService.concluirAtividade(atividade.situacao(), atividade.idAtividadeDoDia(), atividade.listaPets());
         return ResponseEntity.noContent().build();
     }
-
-
-
-
 }

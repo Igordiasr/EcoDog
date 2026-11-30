@@ -38,8 +38,8 @@ public final class PlanoMapper {
     }
 
     private static void preencherDadosCadastrais(ServicosEntity servico, String nome,
-                                                  String categoria,
-                                                  String modalidade,
+                                                  CategoriaServico categoria,
+                                                  ModalidadeServico modalidade,
                                                   String frequencia, BigDecimal valor) {
         servico.setNome(nome.trim());
         servico.setCategoria(categoria);

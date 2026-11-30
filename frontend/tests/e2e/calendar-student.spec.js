@@ -15,6 +15,16 @@ test.beforeEach(async ({ page }) => {
     });
 });
 
+test('vincula erro de quantidade ao campo no calendário', async ({ page }) => {
+    await page.goto('/admin/calendario');
+    await page.getByRole('button', { name: 'Todos os dias do mês' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Todos os dias do mês' });
+    await dialog.getByRole('button', { name: 'Aplicar ao mês' }).click();
+    const quantity = dialog.getByLabel('Quantidade');
+    await expect(quantity).toHaveAttribute('aria-invalid', 'true');
+    await expect(quantity).toHaveAccessibleDescription(/quantidade inteira/i);
+});
+
 for (const [device, width, height] of [['desktop', 1440, 900], ['mobile', 390, 844]]) {
     test(`exibe cartões de aulunos no ${device}`, async ({ page }) => {
         await page.setViewportSize({ width, height });
@@ -29,6 +39,31 @@ for (const [device, width, height] of [['desktop', 1440, 900], ['mobile', 390, 8
         await expect(card.getByText('Situação: Entrada registrada')).toBeVisible();
         expect(await card.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    });
+
+    test(`mostra a foto do pet e o placeholder quando indisponível no ${device}`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await page.route('**/calendario/dia?*', route => route.fulfill({
+            headers: { 'access-control-allow-origin': '*' },
+            json: { idCalendario: null, data: new URL(route.request().url()).searchParams.get('data'), vagasCreche: 0, vagasHotel: 0, atividades: [], alunosAgendados: [
+                { idAgendamento: 1, idPet: id, nome: 'Mel', idade: 1, situacao: 'AGENDADO', fotoUrl: 'http://localhost:5173/fotos/mel.png' },
+                { idAgendamento: 2, idPet: id, nome: 'Bob', idade: 2, situacao: 'PENDENTE', fotoUrl: null },
+                { idAgendamento: 3, idPet: id, nome: 'Nina', idade: 3, situacao: 'AGENDADO', fotoUrl: 'http://localhost:5173/fotos/ausente.png' },
+            ] },
+        }));
+        await page.route('**/fotos/**', route => route.request().url().endsWith('mel.png')
+            ? route.fulfill({ contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64') })
+            : route.fulfill({ status: 404 }));
+        await page.goto('/admin/calendario');
+        const mel = page.getByRole('article', { name: 'Agendamento de Mel' });
+        const image = mel.getByRole('img', { name: 'Foto de Mel' });
+        await expect(image).toBeVisible();
+        await expect.poll(() => image.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+        for (const name of ['Bob', 'Nina']) {
+            const card = page.getByRole('article', { name: `Agendamento de ${name}` });
+            await expect(card.getByRole('img', { name: 'Foto do pet não disponível' })).toBeVisible();
+            await expect(card.getByText('Sem foto')).toBeVisible();
+        }
     });
 }
 

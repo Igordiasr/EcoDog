@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { maskPetDate, maskPetPhone, validatePetField } from '../../models/pet-validation';
+import { applyInputMask } from '../../models/input-masks';
 export function PetField({ id, label, fieldKey, className, placeholder, value, onChange, required, error, readonly, options, onAdd }) {
     const [touched, setTouched] = useState(false);
     const date = /nascimento|^data$|^validade$/.test(fieldKey);
@@ -23,7 +24,7 @@ export function PetField({ id, label, fieldKey, className, placeholder, value, o
         },
         onChange: (e) => {
             setTouched(true);
-            const next = date ? maskPetDate(e.target.value) : phone ? maskPetPhone(e.target.value) : e.target.value;
+            const next = date || phone ? applyInputMask(e, date ? maskPetDate : maskPetPhone, value) : e.target.value;
             e.target.value = next;
             onChange(next);
         },
@@ -36,7 +37,7 @@ export function PetField({ id, label, fieldKey, className, placeholder, value, o
             setTouched(true);
             onChange(e.target.value);
         } }}><option value="">Selecione</option>{value && !options.includes(value) && <option value={value}>{value}</option>}{options.map(option => <option key={option}>{option}</option>)}{onAdd && <option value="__add__">Adicionar novo item…</option>}</select>
-            : textarea ? <textarea {...props} placeholder={placeholder} rows={2}/> : <input {...props} type={phone ? 'tel' : 'text'} inputMode={date || phone ? 'numeric' : undefined} maxLength={date ? 10 : undefined} placeholder={date ? 'dd/mm/aaaa' : placeholder}/>}
+            : textarea ? <textarea {...props} placeholder={placeholder} rows={2}/> : <input {...props} type={phone ? 'tel' : 'text'} inputMode={date || phone ? 'numeric' : undefined} placeholder={date ? 'dd/mm/aaaa' : placeholder}/>}
     {message && <p id={`${id}-error`} className="pet-field-error" role="status">{message}</p>}
   </div>;
 }

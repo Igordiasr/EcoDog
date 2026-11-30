@@ -3,6 +3,7 @@ package br.com.ecodogpark.backend.service;
 import br.com.ecodogpark.backend.dto.AgendamentoTutorDTO.*;
 import br.com.ecodogpark.backend.entity.*;
 import br.com.ecodogpark.backend.enums.DiaSemana;
+import br.com.ecodogpark.backend.enums.ModalidadeServico;
 import br.com.ecodogpark.backend.enums.SituacaoAgendamento;
 import br.com.ecodogpark.backend.exception.*;
 import br.com.ecodogpark.backend.mapper.AgendamentoMapper;
@@ -91,7 +92,7 @@ public class  AgendamentoTutorService {
     public OrcamentoResponse calcularOrcamento(OrcamentoRequest request, UUID idUsuario) {
         ServicosEntity servico = buscarServicoEscolhido(request.idServico());
 
-        if ("PLANO".equals(servico.getModalidade())) {
+        if (ModalidadeServico.PLANO.equals(servico.getModalidade())) {
            validarDiasSelecionadosDoPlano(servico, request.diasSemana());
         }
 
@@ -106,7 +107,7 @@ public class  AgendamentoTutorService {
     public AgendamentoCriadoResponse criarAgendamento(OrcamentoRequest request, UUID idUsuario) {
         ServicosEntity servico = buscarServicoEscolhido(request.idServico());
 
-        if ("PLANO".equals(servico.getModalidade())) {
+        if (ModalidadeServico.PLANO.equals(servico.getModalidade())) {
             return contratarPlano(servico, request, idUsuario);
         }
         return agendarPorDia(servico, request, idUsuario);
@@ -138,7 +139,7 @@ public class  AgendamentoTutorService {
     private AgendamentoCriadoResponse agendarPorDia(ServicosEntity servico, OrcamentoRequest request, UUID idUsuario) {
         List<PetsEntity> pets = buscarPetsEscolhidos(request.idsPet(), idUsuario);
         List<LocalDate> datas = verificarDatasEscolhidas(servico, request);
-        String servicoCategoria = formatar(servico.getCategoria());
+        String servicoCategoria = formatar(servico.getCategoria().toString());
 
         validarDisponibilidadeDasDatas(servicoCategoria, datas, pets);
 
@@ -236,14 +237,14 @@ public class  AgendamentoTutorService {
     }
 
     private List<LocalDate> verificarDatasEscolhidas(ServicosEntity servico, OrcamentoRequest request) {
-        if ("PLANO".equals(servico.getModalidade())) {
+        if (ModalidadeServico.PLANO.equals(servico.getModalidade())) {
             return List.of(validarDataInicioPlano(request.dataInicioPlano()));
         }
         return validarDatasDeUtilizacao(request.datasUtilizacao());
     }
 
     private BigDecimal calcularValorTotal(ServicosEntity servico, List<LocalDate> datas, Integer quantidadePets) {
-        int quantidadeDias = "PLANO".equals(servico.getModalidade()) ? 1 : datas.size();
+        int quantidadeDias = ModalidadeServico.PLANO.equals(servico.getModalidade()) ? 1 : datas.size();
 
         return servico.getValor().multiply(BigDecimal.valueOf(quantidadeDias))
                                  .multiply(BigDecimal.valueOf(quantidadePets))

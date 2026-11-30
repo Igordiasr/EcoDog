@@ -20,6 +20,7 @@ public record AtualizarAtividadeRequest(
         @NotNull
         @Schema(description = "Identificador da atividade programada no dia; nulo em itens do catálogo", example = "1")
         Long idAtividadeDoDia,
+        @Schema(description = "Lista de IDs das participações dos pets")
         @NotNull
         @Schema(description = "Lista de IDs das participações dos pets")
         List<Long> listaPets

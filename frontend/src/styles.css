@@ -34,8 +34,18 @@ button:disabled { cursor: not-allowed; }
   /* Crop only the first About photo, without changing its frame. The small
      proportional zoom also provides vertical cropping at mobile aspect ratios. */
   .institutional-page :is([data-design-id="Nqmkv"], [data-design-id="QDETf"])::before { content: ""; position: absolute; inset: 0; background-image: inherit; background-repeat: no-repeat; background-size: cover; background-position: 35% 33%; transform: scale(1.10); transform-origin: 35% 33%; }
- .institutional-page [data-design-id="R9s0y5"] { width: 480px; height: 330px; max-width: 100%; object-fit: contain; }
- .institutional-page [data-design-id="u9GNY"] { height: 300px; object-fit: contain; }
+ .structure-activity-card { display: flex; align-items: center; gap: 40px; width: 100%; min-width: 0; padding: 16px 32px 16px 16px; border-radius: 24px; background: #f7faf8; }
+ .structure-activity-photo { display: block; flex: 0 0 min(400px, 40%); width: min(400px, 40%); height: 236px; border-radius: 16px; object-fit: cover; background: #e1efe7; }
+ .structure-activity-details { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; gap: 12px; }
+ .structure-activity-category { padding: 6px 12px; border-radius: 20px; background: #e1efe7; color: var(--brand); font: 500 13px/18px Roboto, sans-serif; }
+ .structure-activity-title { color: var(--brand); font: 32px/1.1875 'Lilita One', sans-serif; }
+ .structure-activity-description { color: #44574c; font: 18px/1.55 Roboto, sans-serif; }
+ @media (max-width: 767px) {
+   .structure-activity-card { flex-direction: column; align-items: stretch; gap: 20px; padding: 16px; }
+   .structure-activity-photo { flex: none; width: 100%; height: 220px; }
+   .structure-activity-title { font-size: 24px; }
+   .structure-activity-description { font-size: 16px; }
+ }
  .institutional-page .booking-calendar [data-design-name="Mês"] { min-width: 0; flex: 1; white-space: normal; text-align: center; }
  .diary-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
  .diary-actions > * { width: fit-content; flex-shrink: 0; }
@@ -87,6 +97,19 @@ button:disabled { cursor: not-allowed; }
 .design-button { min-height: 44px; border-style: solid; text-decoration: none; }
 .design-button:hover:not(:disabled) { filter: brightness(.96); }
 .monitor-save-saved { background: var(--surface) !important; color: var(--primary-accessible) !important; border: 1px solid var(--brand); opacity: 1; }
+.monitor-observation-history { width: 100%; padding: 16px; border: 1px solid #b7d5c3; border-radius: 12px; background: #eef7f2; color: #182d21; }
+.monitor-observation-history h3 { margin: 0 0 10px; color: var(--brand); font: 16px/22px "Lilita One", sans-serif; }
+.monitor-observation-history p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/21px Roboto, sans-serif; }
+.monitor-observation-history ul { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.monitor-observation-history li { padding: 12px; border: 1px solid #d3e6d9; border-radius: 10px; background: var(--surface); }
+.monitor-observation-history time { display: block; margin-top: 6px; color: #496455; font: 12px/18px Roboto, sans-serif; }
+.monitor-observation-history button { margin-top: 8px; padding: 8px 12px; border: 1px solid var(--brand); border-radius: 8px; color: var(--brand); background: var(--surface); }
+.design-page [data-design-name="Painel"]:has(.pet-activity-blocked), .design-page [data-design-name="Check de entrada e saída"]:has(.pet-activity-blocked) { overflow: visible; }
+.pet-activity-blocked { position: relative; display: block; width: 100%; }
+.pet-activity-blocked > button { width: 100%; opacity: .55; cursor: not-allowed; }
+.pet-activity-tooltip { position: absolute; z-index: 10; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 100%; padding: 8px 12px; border-radius: 8px; background: #182d21; color: white; font: 14px/20px Roboto, sans-serif; text-align: center; visibility: hidden; pointer-events: none; }
+.pet-activity-blocked.is-open .pet-activity-tooltip, .pet-activity-blocked:focus-within .pet-activity-tooltip { visibility: visible; }
+@media (hover: hover) { .pet-activity-blocked:hover .pet-activity-tooltip { visibility: visible; } }
 .monitor-save-pending { background: var(--brand) !important; color: var(--surface) !important; }
 .monitor-save-pending * { color: var(--surface) !important; }
 .monitor-pet-photo { background-color: #eef7f2; object-fit: cover; }
@@ -273,6 +296,7 @@ input.design-input, select.design-input, textarea.design-input { display: block;
  .management-student-approval p { color: #364d40; font: 14px/1.5 Roboto, sans-serif; }
  .management-student-identification { display: flex; align-items: center; gap: 12px; min-width: 0; }
  .management-student-photo { display: flex; flex: 0 0 64px; align-items: center; justify-content: center; width: 64px; height: 76px; overflow: hidden; border-radius: 16px; background: #add9cc; }
+ .management-student-photo .monitor-pet-photo { width: 100%; height: 100%; }
  .management-student-text { display: flex; flex: 1; flex-direction: column; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
  .management-student-text h3 { margin: 0; color: var(--brand); font: 18px/1.2 "Lilita One", sans-serif; }
  .management-student-text p { margin: 0; font: 14px/1.45 Roboto, sans-serif; }
@@ -375,7 +399,7 @@ input.design-input, select.design-input, textarea.design-input { display: block;
  .dashboard-finance-field .design-input, .dashboard-finance-field .select-arrow-slot { width: 100%; min-height: 44px; }
  .dashboard-finance-field .design-input { padding: 12px 14px; font: 16px/23px Roboto, sans-serif; }
  .dashboard-finance-field .design-input:disabled { cursor: not-allowed; background-color: #eef7f2; color: #364d40; }
- .dashboard-form .design-input:focus { outline: none; box-shadow: none; }
+ .dashboard-form .design-input:focus:not(:focus-visible) { outline: none; box-shadow: none; }
  .dashboard-form [data-design-name="Dashboard geral"] { background: transparent; border: 0; border-radius: 0; }
  .dashboard-finance-field:has(.design-input:focus-visible) > label { text-decoration: underline; text-underline-offset: 4px; }
  .dashboard-field-error { color: #a73320; font: 14px/20px Roboto, sans-serif; margin: 4px 0 0; }
@@ -383,7 +407,7 @@ input.design-input, select.design-input, textarea.design-input { display: block;
  .monitor-feed-page [data-design-name="Registro e ações"] > * { min-width: 0; }
  .monitor-feed-page [data-design-name="Registro e ações"] > [data-design-name="Botão"] { align-self: end; }
  .monitor-feed-page [data-design-name="Seleção atual"] { width: 100%; min-width: 0; }
- .monitor-feed-page :is(textarea.design-input, input.design-input):focus { outline: none; box-shadow: none; }
+ .monitor-feed-page :is(textarea.design-input, input.design-input):focus:not(:focus-visible) { outline: none; box-shadow: none; }
  .monitor-feed-page .field-container:has(:is(textarea, input):focus-visible) > label { text-decoration: underline; text-underline-offset: 4px; }
  .monitor-feed-page.design-mobile [data-design-name="Registro e ações"] { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
  .monitor-feed-page.design-mobile [data-design-name="Identificação do registro"] { grid-column: 1 / -1; }
@@ -400,7 +424,7 @@ input.design-input, select.design-input, textarea.design-input { display: block;
  .pet-allergy-list { display: flex; flex-wrap: wrap; gap: 12px; }
  .pet-allergy-list li { display: flex; align-items: center; gap: 8px; padding-left: 12px; border-radius: 10px; background: #eef7f2; }
  .pet-allergy-list button { width: 44px; height: 44px; color: var(--brand); }
- .pet-registration-page :is(.design-input, .pet-choice input):focus { outline: none; box-shadow: none; }
+ .pet-registration-page :is(.design-input, .pet-choice input):focus:not(:focus-visible) { outline: none; box-shadow: none; }
  .pet-registration-page .design-input:focus-visible,
  .pet-registration-page .pet-choice:has(input:focus-visible) { background-color: #eef7f2; }
 .service-option { min-height: 44px; border: 2px solid var(--brand); border-radius: 10px; color: var(--primary-accessible); background: var(--surface); font-family: "Lilita One", sans-serif; }

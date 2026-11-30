@@ -1,0 +1,56 @@
+.client-management { color: #182d21; }
+.client-management .client-content { width: min(100%, 1440px); padding: 32px; }
+.client-intro { margin: 0 0 24px; }
+.client-intro h1 { margin: 0 0 8px; }
+.client-section { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.client-search { width: 100%; display: grid; gap: 8px; color: #247346; font: 16px 'Lilita One', sans-serif; }
+.client-search input { width: 100%; min-height: 48px; padding: 12px 16px; border: 1px solid #9bb8a9; border-radius: 10px; background: #fefefe; color: #182d21; font: 16px Roboto, sans-serif; }
+.client-search-hint, .client-count { margin: 0; font-size: 14px; }
+.client-link-button { border-radius: 10px; font-family: 'Lilita One', sans-serif; font-size: 16px; font-weight: normal; }
+.client-feedback { margin: 0; padding: 12px 0; }
+.client-feedback button { padding: 8px 12px; border: 1px solid #247346; border-radius: 10px; background: #fff; color: #247346; }
+.client-list { width: 100%; display: grid; gap: 16px; }
+.client-card { min-width: 0; overflow: hidden; border-radius: 24px; background: #fefefe; }
+.client-card-heading { min-height: 100px; display: flex; align-items: center; gap: 16px; padding: 20px; cursor: pointer; list-style: none; }
+.client-card-heading::-webkit-details-marker { display: none; }
+.client-card-heading:focus-visible { outline: 3px solid #247346; outline-offset: -4px; border-radius: 24px; }
+.client-pet-icon { width: 48px; height: 48px; flex: 0 0 48px; display: grid; place-items: center; border-radius: 50%; background: #eef7f2; }
+.client-pet-icon img { width: 30px; height: 30px; }
+.client-identity { min-width: 0; flex: 1; display: grid; gap: 2px; font-size: 14px; overflow-wrap: anywhere; }
+.client-pet-name { color: #247346; font: 22px/1.4 'Lilita One', sans-serif; }
+.client-contract-count { color: #247346; font: 16px 'Lilita One', sans-serif; white-space: nowrap; }
+.client-chevron { width: 44px; height: 44px; flex: 0 0 44px; display: grid; place-items: center; border-radius: 10px; background: #eef7f2; }
+.client-chevron svg { width: 20px; height: 20px; fill: none; stroke: #247346; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.client-card[open] .client-chevron svg { transform: rotate(180deg); }
+.client-contracts { display: grid; gap: 12px; padding: 0 20px 20px; }
+.client-no-contracts { margin: 0; color: #247346; font: 18px 'Lilita One', sans-serif; }
+.client-contract { min-width: 0; display: flex; align-items: center; gap: 24px; padding: 16px; border-radius: 10px; background: #eef7f2; }
+.client-service { width: 220px; flex: 0 0 220px; display: grid; gap: 4px; }
+.client-service h3 { margin: 0; color: #247346; font: 18px 'Lilita One', sans-serif; }
+.client-status { color: #247346; font: 14px 'Lilita One', sans-serif; }
+.client-detail, .client-conditions span { color: #486153; font-size: 14px; overflow-wrap: anywhere; }
+.client-conditions { min-width: 0; flex: 1; display: grid; gap: 4px; }
+.client-conditions strong { font: 18px 'Lilita One', sans-serif; }
+.client-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.client-actions button, .client-pagination button { min-height: 44px; padding: 10px 16px; border: 1px solid #247346; border-radius: 10px; background: #fefefe; color: #247346; font: 16px 'Lilita One', sans-serif; }
+.client-pagination { align-self: center; display: flex; justify-content: center; align-items: center; gap: 16px; padding: 4px 0; }
+.client-signature { min-height: 156px; display: grid; place-items: center; color: #247346; font: 18px 'Lilita One', sans-serif; }
+.client-form select { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #9bb8a9; border-radius: 8px; background: #fff; }
+.client-form fieldset { border: 1px solid #9bb8a9; border-radius: 8px; padding: 12px; }
+.client-days { display: flex; flex-wrap: wrap; gap: 12px; }
+.client-days label { display: flex; flex-direction: row; align-items: center; }
+.client-days input { width: auto; min-height: auto; }
+@media (max-width: 767px) {
+  .client-management .client-content { padding: 20px; }
+  .client-intro h1 { font-size: 32px; }
+  .client-link-button { width: 100%; }
+  .client-card-heading { min-height: 88px; gap: 10px; padding: 16px; }
+  .client-pet-name { font-size: 20px; }
+  .client-contract-count { font-size: 14px; white-space: normal; text-align: right; }
+  .client-contracts { padding: 0 16px 16px; }
+  .client-contract { align-items: stretch; flex-direction: column; gap: 12px; }
+  .client-service { width: auto; flex-basis: auto; }
+  .client-actions { flex-direction: column; }
+  .client-actions button { width: 100%; }
+  .client-signature { min-height: 90px; }
+}

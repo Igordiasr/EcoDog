@@ -2,7 +2,6 @@ package br.com.ecodogpark.backend.entity;
 
 import br.com.ecodogpark.backend.enums.SituacaoMedicacao;
 import jakarta.persistence.*;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 @Entity
@@ -23,7 +22,6 @@ public class MedicacaoDoDiaEntity {
     @NotNull
     @Enumerated(EnumType.STRING)
     private SituacaoMedicacao situacao;
-    @NotBlank
     private String observacao;
 
     public Long getIdMedicacaoDoDia() {

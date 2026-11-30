@@ -1,4 +1,5 @@
 import { content, nodes } from './types';
+import { petPhotoDesign } from './pet-photo';
 
 export const dailyActivityStatus = situation => ({ PENDENTE: 'Pendente', CONCLUIDA: 'Concluída', NAO_CONCLUIDA: 'Não concluída' }[situation]);
 const time = value => value?.match(/^\d{2}:\d{2}/)?.[0] || 'Não informado';
@@ -13,12 +14,13 @@ function petCard(template, pet, key) {
     const map = (node, ancestors = []) => {
         if (typeof node === 'string') return node;
         const copy = { ...node, id: `${node.id}-${key}`, ...(node.name === 'Card de pet' ? { dailyPet: pet } : {}) };
-        if (node.name === 'Foto do pet') return { ...copy, className: node.className.replace(/bg-\[url\([^]*?\)\]/g, ''), children: [] };
+        if (node.name === 'Foto do pet') return petPhotoDesign(copy, pet.fotoUrl, pet.nome);
         const inSection = name => ancestors.some(parent => parent.name === name);
         let value;
-        if (inSection('Dados do pet')) value = node.name === 'Rótulo' ? pet.nome : node.name === 'Descrição' ? `Pet ${pet.idPet}` : undefined;
+        if (inSection('Dados do pet') && node.name === 'Descrição') return null;
+        if (inSection('Dados do pet') && node.name === 'Rótulo') value = pet.nome;
         if (inSection('Cuidado') && node.name === 'Descrição') value = 'Consulte os detalhes do pet.';
-        return { ...copy, children: value !== undefined ? [value] : node.children?.map(child => map(child, [...ancestors, node])) };
+        return { ...copy, children: value !== undefined ? [value] : node.children?.map(child => map(child, [...ancestors, node])).filter(child => child !== null) };
     };
     return map(template);
 }

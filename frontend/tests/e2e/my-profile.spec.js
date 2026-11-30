@@ -68,7 +68,7 @@ test('administrador consulta dados sem oferecer edição incompatível', async (
     await page.goto('/admin/planos');
     await page.getByRole('button', { name: 'Meus Dados' }).first().click();
     await expect(page.getByText('ana@example.com')).toBeVisible();
-    await expect(page.getByLabel('Celular com DDD')).toHaveValue('11912345678');
+    await expect(page.getByLabel('Celular com DDD')).toHaveValue('(11) 91234-5678');
     await expect(page.getByText('A alteração de telefone ainda não está disponível para este acesso no backend. Nenhuma alteração será salva.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Salvar alterações' })).toBeDisabled();
     await expect(page.getByLabel('CEP', { exact: true })).toHaveCount(0);

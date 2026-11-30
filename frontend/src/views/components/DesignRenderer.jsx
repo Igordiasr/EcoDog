@@ -32,7 +32,10 @@ import { InstitutionalLinks } from './InstitutionalLinks';
 import { currentBookingMonthOffset } from '../design/calendar';
 import { PetHealthSection } from './PetHealthSection';
 import { PetPhoto } from './PetPhoto';
+import { petPhotoDesign } from '../design/pet-photo';
 import { AdminPlanServices } from './AdminPlanServices';
+import { BlockedPetActivityButton } from './BlockedPetActivityButton';
+import { petActivityUnavailableReason } from '../design/monitor-availability';
 export const DesignContext = createContext(null);
 const labels = new Set(['Entrar', 'Cadastrar', 'INÍCIO', 'SOBRE', 'ESTRUTURA', 'ENTRAR', 'CADASTRE-SE', 'Meus Pets', 'Agendamento', 'Dashboard geral', 'Calendário', 'Usuários', 'Clientes', 'Planos', 'Adicionar Pet', 'Agendar', 'Salvar', 'Salvar alterações', 'Cancelar', 'Voltar', 'Editar', 'Excluir', 'Ver diário', 'Criar usuário', 'Criar Plano', 'Vincular Plano', 'Criar meta', 'Editar meta', 'Adicionar receita', 'Registrar pagamento', 'Adicionar', 'Adicionar foto', 'Adicionar alergia', 'Registrar entrada', 'Registrar saída', 'Entrada registrada', 'Saída registrada', 'Atividades', 'Detalhes', 'Ver detalhes', 'Concluído', 'CONCLUÍDOS', 'Desativar', 'Ativar', 'Alterar', 'Adicionar atividade', 'Continuar', 'Avançar', 'Anterior', 'Próximo', 'Enviar', 'Entendi', 'Fechar', 'Voltar para Meus Pets', 'Salvar meta', 'Selecionar meta', '←', '→', '×']);
 const stripPosition = (c) => c.replace(/(?:^|\s)(?:absolute|left-\S+|top-\S+)/g, ' ').trim();
@@ -70,6 +73,15 @@ export function DesignRenderer({ node, ancestors = [], root = false, inert = fal
     if (parentIsHeader && childNodes.some(n => n.name === 'Botão Cadastrar') && childNodes.some(n => n.name === 'Botão Entrar'))
         className += ' header-actions';
     const props = { className, 'data-design-id': node.id, 'data-design-name': name };
+    if (node.monitorObservationHistory) {
+        const history = ctx.monitorObservations;
+        return <section {...props} aria-label="Observações registradas"><h3>Observações registradas</h3>
+          {history.loading && <p role="status">Carregando observações…</p>}
+          {history.error && <div role="alert"><p>{history.error}</p><button type="button" onClick={ctx.retryMonitorObservations}>Tentar novamente</button></div>}
+          {!history.loading && !history.error && !history.items.length && <p>Nenhuma observação registrada hoje.</p>}
+          {history.items.length > 0 && <ul>{history.items.map(item => <li key={item.idObservacao}><p>{item.observacao}</p>{/^\d{2}:\d{2}/.test(item.horario || '') && <time>{item.horario.slice(0, 5)}</time>}</li>)}</ul>}
+        </section>;
+    }
     if (node.monitorNotice) return <section {...props} role="status" aria-label="Alterações indisponíveis"><h2>Alterações indisponíveis</h2><p>{node.monitorNotice}</p></section>;
     if (ctx.screen === 'TL08' && ['Od5Hs', 'CHLdU'].includes(node.id || ''))
         props.style = { backgroundImage: `url("${lastStudentPhoto}")` };
@@ -159,7 +171,7 @@ export function DesignRenderer({ node, ancestors = [], root = false, inert = fal
         if (name === 'Management student') {
             const row = calendar.data?.students?.find(row => row.id === node.id && row.date === calendar.selectedDate);
             const photo = findDesignNode(node, 'Foto a preencher');
-            return row ? <ManagementStudent row={row} photo={photo && <DesignRenderer node={photo} inert/>} saving={calendar.saving} onRemove={canCancelStudentBooking(row) ? () => calendar.cancelBooking(row.id) : undefined}/> : null;
+            return row ? <ManagementStudent row={row} photo={photo && <DesignRenderer node={petPhotoDesign(photo, row.fotoUrl, row.name)} inert/>} saving={calendar.saving} onRemove={canCancelStudentBooking(row) ? () => calendar.cancelBooking(row.id) : undefined}/> : null;
         }
     }
     if (ctx.screen === 'TL13' && ctx.dashboard) {
@@ -293,7 +305,7 @@ export function DesignRenderer({ node, ancestors = [], root = false, inert = fal
     if (/EcoMigo • Acesso/.test(name) && !inert)
         return frontendLinks.whatsapp ? <a {...props} className={`${className} assistant-trigger ecomigo-whatsapp`} href={frontendLinks.whatsapp} target="_blank" rel="noopener noreferrer" aria-label="EcoMigo: atendimento no WhatsApp">{renderChildren(true)}</a> : <button {...props} type="button" className={`${className} assistant-trigger ecomigo-whatsapp`} aria-label="EcoMigo: WhatsApp indisponível, aguardando número oficial" onClick={() => ctx.action('WhatsApp indisponível', node, ancestors)}>{renderChildren(true)}</button>;
     if (!inert && (/^(Abrir menu|menu|Menu)$/.test(name) && !isLeaf(node)))
-        return <button {...props} type="button" className={`${className} design-button`} aria-label="Abrir menu" aria-haspopup="true" onClick={() => ctx.action('Menu', node, ancestors)}>{renderChildren(true)}</button>;
+        return <button {...props} type="button" className={`${className} design-button`} aria-label="Abrir menu" aria-expanded={!!ctx.menuOpen} onClick={() => ctx.action('Menu', node, ancestors)}>{renderChildren(true)}</button>;
     if (!inert && /Minimizar assistente|Fechar assistente/.test(name))
         return <button {...props} type="button" className={`${className} design-button`} aria-label={name} onClick={() => ctx.action('Fechar', node, ancestors)}>{renderChildren(true)}</button>;
     if (!inert && /botao-prev|botao-next/.test(name))
@@ -332,7 +344,7 @@ export function DesignRenderer({ node, ancestors = [], root = false, inert = fal
             const field = fieldKey(label);
             const key = `monitor.${monitorRecordKey(record)}.${field}`;
             const snapshot = ctx.monitorSaved?.[monitorRecordKey(record)];
-            return <div {...props}>{recurse(childNodes[0], 0)}<Field id={`${node.id}-select`} label={label} className={childNodes[1].className} placeholder="Selecione" value={snapshot?.values[field] ?? ctx.fields[key] ?? monitorOption(content(childNodes[1]))} optionList={monitorOptions[field]} readonly={ctx.busy || monitorRecordLocked(record, snapshot)} onChange={v => ctx.setField(key, v)}/></div>;
+            return <div {...props}>{recurse(childNodes[0], 0)}<Field id={`${node.id}-select`} label={label} accessibleLabel={record?.monitorRecord?.name ? `${label} • ${record.monitorRecord.name}` : label} className={childNodes[1].className} placeholder="Selecione" value={snapshot?.values[field] ?? ctx.fields[key] ?? monitorOption(content(childNodes[1]))} optionList={monitorOptions[field]} readonly={ctx.busy || monitorRecordLocked(record, snapshot)} onChange={v => ctx.setField(key, v)}/></div>;
         }
         const key = fieldKey(`${ancestors.findLast(n => /Registro de rotina|Registro de alimentação/.test(n.name || ''))?.id || ''} ${label}`);
         const saved = ancestors.some(n => /Registro de rotina|Registro de alimentação/.test(n.name || '') && content(n).includes('Registro salvo'));
@@ -360,8 +372,15 @@ export function DesignRenderer({ node, ancestors = [], root = false, inert = fal
         return <button {...props} type="button" className={`${className} design-button`} aria-label={pet} aria-pressed={selected} onClick={() => ctx.action(`Pet ${pet}`, node, ancestors)}>{selected ? '×' : '○'}</button>;
     }
     const canAct = !inert && !isLeaf(node) && (labels.has(label) || ['CADASTRAR', 'Quero agendar', 'Agendar visita', 'Saiba mais', 'Como funciona'].includes(label)) && childNodes.length <= 3 && !/Coluna|Registro|Data|Resumo|cta-agendar|Ação de observações/.test(name);
-    if (!inert && ctx.screen === 'TL11' && ['Feed do Monitor', 'Diário do Pet'].includes(label) && !isLeaf(node))
-        return <button {...props} type="button" className={`${className} design-button`} onClick={() => ctx.action(label, node, ancestors)}>{renderChildren(true)}</button>;
+    if (!inert && ctx.screen === 'TL11' && ['Feed do Monitor', 'Diário do Pet', 'Atividades'].includes(label) && !isLeaf(node)) {
+        const panel = ancestors.findLast(parent => parent.name === 'Painel' && findDesignNode(parent, 'Identificação do auluno'));
+        if (panel) {
+            const reason = petActivityUnavailableReason(panel, ctx.presenceIntegrated);
+            const buttonProps = { ...props, className: `${className} design-button`, 'aria-label': panel.presencePet?.nomePet ? `${label} • ${panel.presencePet.nomePet}` : label };
+            if (reason) return <BlockedPetActivityButton buttonProps={buttonProps} reason={reason}>{renderChildren(true)}</BlockedPetActivityButton>;
+            return <button {...buttonProps} type="button" disabled={ctx.busy} onClick={() => ctx.action(label, node, ancestors)}>{renderChildren(true)}</button>;
+        }
+    }
     const inlineLink = !inert && isLeaf(node) && /Já tem|Não tem login|Clique aqui|Conheça|Saiba mais|NOSSO ESPAÇO|SOBRE NÓS/.test(value);
     if (canAct || inlineLink) {
         const record = ctx.screen === 'TL10' ? ancestors.findLast(isMonitorRecord) : undefined;
@@ -370,11 +389,19 @@ export function DesignRenderer({ node, ancestors = [], root = false, inert = fal
         const monitorSaved = monitorSave && monitorRecordSaved(record, ctx.monitorSaved?.[monitorRecordKey(record)]);
         const completedActivity = ctx.dailyActivities && label === 'Concluído' && ancestors.findLast(parent => parent.dailyActivity)?.dailyActivity.situacao === 'CONCLUIDA';
         const presencePet = ancestors.findLast(parent => parent.presencePet)?.presencePet;
+        const dailyPet = ancestors.findLast(parent => parent.dailyPet)?.dailyPet;
+        const dailyActivity = ancestors.findLast(parent => parent.dailyActivity)?.dailyActivity;
+        const recordName = record?.monitorRecord?.name || (record?.monitorRecord?.kind === 'observation' ? 'observações gerais' : '');
+        const actionLabel = monitorSave && recordName ? `${monitorSaved ? 'Salvo' : 'Salvar'} • ${recordName}`
+            : presencePet && /^(Registrar entrada|Registrar saída|Entrada registrada|Saída registrada)$/.test(label) ? `${label} • ${presencePet.nomePet}`
+            : dailyPet && label === 'Detalhes' ? `Detalhes • ${dailyPet.nome}`
+            : dailyActivity && label === 'Concluído' ? `Concluído • ${dailyActivity.nome}`
+            : monitorSaved ? 'Salvo' : label === '×' ? 'Remover' : label;
         const missingCheckInEvidence = ctx.screen === 'TL11' && (ctx.presenceIntegrated
             ? label === 'Registrar entrada' ? !presencePet || presencePet.situacao !== 'AGENDADO' || !!presencePet.dataSaidaRaw
                 : label === 'Registrar saída' && (!presencePet || presencePet.situacao !== 'CONFIRMADO' || !presencePet.dataEntradaRaw || !!presencePet.dataSaidaRaw)
             : label === 'Registrar saída');
-        return <button {...props} type="button" className={`${className} design-button${monitorSave ? monitorSaved ? ' monitor-save-saved' : ' monitor-save-pending' : ''}`} disabled={ctx.busy || alreadySaved || completedActivity || missingCheckInEvidence} aria-description={missingCheckInEvidence ? 'Check-out indisponível: nenhum check-in operacional foi consultado.' : undefined} aria-label={monitorSaved ? 'Salvo' : label === '×' ? 'Remover' : label} onClick={() => ctx.action(label, node, ancestors)}>{monitorSaved ? <span className="font-interface">Salvo</span> : renderChildren(true)}</button>;
+        return <button {...props} type="button" className={`${className} design-button${monitorSave ? monitorSaved ? ' monitor-save-saved' : ' monitor-save-pending' : ''}`} disabled={ctx.busy || alreadySaved || completedActivity || missingCheckInEvidence} aria-description={missingCheckInEvidence ? 'Check-out indisponível: nenhum check-in operacional foi consultado.' : undefined} aria-label={actionLabel} onClick={() => ctx.action(label, node, ancestors)}>{monitorSaved ? <span className="font-interface">Salvo</span> : renderChildren(true)}</button>;
     }
     if (!inert && ctx.screen === 'TL09' && bookingContext && isLeaf(node) && name === 'Mês') {
         const label = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(new Date(2026, 7 + ctx.monthOffset, 1));

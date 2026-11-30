@@ -12,6 +12,8 @@ public record DadosDashboardResponse(
         PlanosAtivosResponse planosAtivos,
         @Schema(description = "Indicador de pets agendados por serviço e quantidade total de vagas para o dia")
         PetsPrevistosKpiResponse petsPrevistosKpi,
+        @Schema(description = "Agendamentos do dia agrupados por serviço")
+        List<AgendamentosPorServicoResponse> agendamentosPorServico,
         @Schema(description = "Receitas previstas e recebidas por mês")
         List<GraficoReceitaResponse> graficoReceita,
         @Schema(description = "Novos serviços contratados por mês")

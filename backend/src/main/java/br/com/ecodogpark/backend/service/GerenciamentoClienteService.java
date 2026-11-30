@@ -6,7 +6,9 @@ import br.com.ecodogpark.backend.dto.GerenciamentoClienteDTO.request.VincularPla
 import br.com.ecodogpark.backend.dto.GerenciamentoClienteDTO.response.*;
 import br.com.ecodogpark.backend.dto.QuantidadeDiariasResponse;
 import br.com.ecodogpark.backend.entity.*;
+import br.com.ecodogpark.backend.enums.CategoriaServico;
 import br.com.ecodogpark.backend.enums.DiaSemana;
+import br.com.ecodogpark.backend.enums.ModalidadeServico;
 import br.com.ecodogpark.backend.enums.SituacaoAgendamento;
 import br.com.ecodogpark.backend.enums.TipoUsuario;
 import br.com.ecodogpark.backend.exception.*;
@@ -115,7 +117,7 @@ public class GerenciamentoClienteService {
                     List<ContratoGerenciamentoResponse> listaContratos = contratosDoPet.stream()
                             .map(contrato -> {
                                 Long idContrato = contrato.getIdContrato();
-                                String categoria = contrato.getServicos().getCategoria();
+                                String categoria = contrato.getServicos().getCategoria().toString();
                                 Long quantidadeDiarias = null;
                                 List<String> diasSemana = null;
 
@@ -210,7 +212,7 @@ public class GerenciamentoClienteService {
             throw new DataInvalidaException("A data de início é obrigatória");
         }
 
-        if (!"CRECHE".equals(servico.getCategoria()) && request.dataFim() == null) {
+        if (!CategoriaServico.CRECHE.equals(servico.getCategoria()) && request.dataFim() == null) {
             throw new DataInvalidaException("A data fim é obrigatória para este serviço");
         }
 
@@ -220,7 +222,7 @@ public class GerenciamentoClienteService {
 
         validarDiasSemana(servico, request.diasSemana());
 
-        if ("PLANO".equals(servico.getModalidade()) && contratoRepository.existePlanoAtivoOuPendente(pet.getIdPet())) {
+        if (ModalidadeServico.PLANO.equals(servico.getModalidade()) && contratoRepository.existePlanoAtivoOuPendente(pet.getIdPet())) {
                 throw new PetPossuiPlanoException("O pet já possui um plano ativo ou pendente nesse período");
         }
 
@@ -234,7 +236,7 @@ public class GerenciamentoClienteService {
 
         contrato = contratoRepository.save(contrato);
 
-        if ("CRECHE".equals(servico.getCategoria())) {
+        if (CategoriaServico.CRECHE.equals(servico.getCategoria())) {
             salvarDiasDaSemana(contrato, request.diasSemana());
             gerarAgendamentosCreche(contrato, request.diasSemana());
         } else {
@@ -246,7 +248,7 @@ public class GerenciamentoClienteService {
     }
 
     private void validarDiasSemana(ServicosEntity servico, List<DiaSemana> diaSemanas) {
-        if ("CRECHE".equals(servico.getCategoria())) {
+        if (CategoriaServico.CRECHE.equals(servico.getCategoria())) {
             int frequencia = Integer.parseInt(servico.getFrequencia());
 
             if (diaSemanas == null || diaSemanas.isEmpty()) {
@@ -331,7 +333,7 @@ public class GerenciamentoClienteService {
         List<AgendamentosEntity> agendamentos = new ArrayList<>();
 
         while (!dataInicio.isAfter(dataFim)) {
-            String servico = contrato.getServicos().getCategoria();
+            String servico = contrato.getServicos().getCategoria().toString();
             validarDisponibilidade(servico, dataInicio, contrato.getPet().getIdPet());
 
             CalendarioEntity calendario = buscarOuCriarCalendario(dataInicio);
@@ -341,7 +343,7 @@ public class GerenciamentoClienteService {
             agendamento.setFkCalendario(calendario);
             agendamento.setDataEntrada(dataInicio.atStartOfDay());
             agendamento.setDataSaida(null);
-            agendamento.setServico(contrato.getServicos().getCategoria());
+            agendamento.setServico(contrato.getServicos().getCategoria().toString());
             agendamento.setSituacao(SituacaoAgendamento.AGENDADO);
 
             agendamentos.add(agendamento);

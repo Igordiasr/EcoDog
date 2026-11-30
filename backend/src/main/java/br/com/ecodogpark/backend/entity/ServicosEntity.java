@@ -9,7 +9,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-
+import jakarta.persistence.Transient;
 import java.math.BigDecimal;
 
 @Entity
@@ -19,8 +19,10 @@ public class ServicosEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer idServico;
     private String nome;
-    private String categoria;
-    private String modalidade;
+    @Enumerated(EnumType.STRING)
+    private CategoriaServico categoria;
+    @Enumerated(EnumType.STRING)
+    private ModalidadeServico modalidade;
     private String frequencia;
     private BigDecimal valor;
     private Boolean status;
@@ -41,19 +43,19 @@ public class ServicosEntity {
         this.nome = nome;
     }
 
-    public String getCategoria() {
+    public CategoriaServico getCategoria() {
         return categoria;
     }
 
-    public void setCategoria(String categoria) {
+    public void setCategoria(CategoriaServico categoria) {
         this.categoria = categoria;
     }
 
-    public String getModalidade() {
+    public ModalidadeServico getModalidade() {
         return modalidade;
     }
 
-    public void setModalidade(String modalidade) {
+    public void setModalidade(ModalidadeServico modalidade) {
         this.modalidade = modalidade;
     }
 

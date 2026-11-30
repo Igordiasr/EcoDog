@@ -32,6 +32,17 @@ it('valida justificativas e observações gerais antes de enviar', async () => {
     expect(() => api.observation(petId, 'a'.repeat(201))).toThrow('200');
 });
 
+it('consulta as observações gerais com horário e autenticação', async () => {
+    const calls = [];
+    const api = createMonitorFeedApi('http://localhost:8080', async (url, options) => {
+        calls.push({ url, options });
+        return response([{ idObservacao: 12, observacao: 'Brincou no jardim.', horario: '15:30:00' }]);
+    }, 'token');
+    expect(await api.observations(petId)).toEqual([{ idObservacao: 12, observacao: 'Brincou no jardim.', horario: '15:30:00' }]);
+    expect(calls[0].url).toBe(`http://localhost:8080/feed-monitor/pet/${petId}/observacoes`);
+    expect(calls[0].options.headers.Authorization).toBe('Bearer token');
+});
+
 for (const layout of ['desktop', 'mobile']) {
     it(`remove a foto ilustrativa e mantém template vazio em ${layout}`, () => {
         const result = integratedMonitorDesign(design[layout], { data: { pet: { nome: 'Mel' }, activities: [], medication: [] } });
@@ -41,5 +52,12 @@ for (const layout of ['desktop', 'mobile']) {
         visit(result);
         expect(photos.length).toBeGreaterThan(0);
         expect(photos.every(node => !node.src && !node.className.includes('url('))).toBe(true);
+    });
+    it(`posiciona o histórico logo após o campo de escrita em ${layout}`, () => {
+        const result = integratedMonitorDesign(design[layout], { data: { pet: { nome: 'Mel' }, activities: [], medication: [] } });
+        const find = node => typeof node === 'string' ? null : node.name === 'Observações gerais' ? node : node.children?.map(find).find(Boolean);
+        const children = find(result).children;
+        const field = children.findIndex(node => node.name === 'Campo de observações');
+        expect(children[field + 1].monitorObservationHistory).toBe(true);
     });
 }

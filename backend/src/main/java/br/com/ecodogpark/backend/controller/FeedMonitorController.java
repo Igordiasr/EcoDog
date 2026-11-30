@@ -68,7 +68,19 @@ public class FeedMonitorController {
         return ResponseEntity.ok(medicacoes);
     }
 
-    @Operation(summary = "Registrar observação do pet", description = "Registra uma observação para o agendamento confirmado do pet no dia atual.")
+    @Operation(summary = "Listar observações gerais do pet", description = "Lista as observações gerais vinculadas ao agendamento confirmado do pet no dia atual, ordenadas pelo horário de registro.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Busca concluída; retorna lista vazia quando não há observações")
+    })
+    @PreAuthorize("hasAnyRole('MONITOR', 'ADMINISTRADOR')")
+    @GetMapping("/pet/{idPet}/observacoes")
+    public ResponseEntity<List<ObservacaoDoDiaItemResponse>> observacoesDoPet(
+            @Parameter(description = "Identificador do pet", example = "550e8400-e29b-41d4-a716-446655440000")
+            @PathVariable UUID idPet) {
+        return ResponseEntity.ok(feedMonitorService.buscarObservacoes(idPet));
+    }
+
+    @Operation(summary = "Registrar observação geral do pet", description = "Registra uma observação geral na tabela de observações do dia, vinculada ao agendamento confirmado do pet no dia atual.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Operação realizada com sucesso"),
             @ApiResponse(responseCode = "400", description = "Observação inválida", content = @Content),
@@ -84,10 +96,10 @@ public class FeedMonitorController {
         return ResponseEntity.status(HttpStatus.CREATED).body(observacao);
     }
 
-    @Operation(summary = "Atualizar participação do pet", description = "Atualiza a participação na atividade. A situação deve ser PARTICIPOU ou NAO_PARTICIPOU; a não participação exige observação.")
+    @Operation(summary = "Atualizar participação do pet", description = "Atualiza a participação na atividade e salva, quando enviada, uma observação opcional no registro da participação. A situação deve ser PARTICIPOU ou NAO_PARTICIPOU.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Operação realizada com sucesso"),
-            @ApiResponse(responseCode = "400", description = "Situação inválida ou justificativa ausente", content = @Content),
+            @ApiResponse(responseCode = "400", description = "Situação inválida ou não informada", content = @Content),
             @ApiResponse(responseCode = "404", description = "Agendamento ou participação não encontrado", content = @Content)
     })
     @PreAuthorize("hasAnyRole('MONITOR', 'ADMINISTRADOR')")
@@ -103,10 +115,10 @@ public class FeedMonitorController {
         return ResponseEntity.ok(atividade);
     }
 
-    @Operation(summary = "Atualizar medicação do pet", description = "Atualiza a aplicação da medicação. A situação deve ser TOMOU ou NAO_TOMOU; a não aplicação exige observação.")
+    @Operation(summary = "Atualizar medicação do pet", description = "Atualiza o uso da medicação e salva, quando enviada, uma observação opcional no registro da medicação do dia. A situação deve ser TOMOU ou NAO_TOMOU.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Operação realizada com sucesso"),
-            @ApiResponse(responseCode = "400", description = "Situação inválida ou justificativa ausente", content = @Content),
+            @ApiResponse(responseCode = "400", description = "Situação inválida ou não informada", content = @Content),
             @ApiResponse(responseCode = "404", description = "Agendamento ou medicação não encontrado", content = @Content)
     })
     @PreAuthorize("hasAnyRole('MONITOR', 'ADMINISTRADOR')")

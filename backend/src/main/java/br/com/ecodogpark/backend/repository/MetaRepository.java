@@ -3,6 +3,7 @@ package br.com.ecodogpark.backend.repository;
 import br.com.ecodogpark.backend.dto.DashboardDTO.response.MetasServicosResponse;
 import br.com.ecodogpark.backend.dto.DashboardDTO.response.ValorPorServicoResponse;
 import br.com.ecodogpark.backend.entity.MetasEntity;
+import br.com.ecodogpark.backend.enums.CategoriaServico;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -45,7 +46,7 @@ public interface MetaRepository extends JpaRepository<MetasEntity, Long> {
     );
 
     @Query("""
-            SELECT m, s FROM MetasEntity m JOIN m.servico s WHERE m.mesReferencia = :mesReferencia AND s.categoria =:servico
+            SELECT m FROM MetasEntity m JOIN FETCH m.servico s WHERE m.mesReferencia = :mesReferencia AND s.categoria = :servico
         """)
-    List<MetasEntity> buscarMetaPorMesEServico(@Param("mesReferencia") LocalDate mesReferencia, @Param("servico") String servico);
+    List<MetasEntity> buscarMetaPorMesEServico(@Param("mesReferencia") LocalDate mesReferencia, @Param("servico") CategoriaServico servico);
 }

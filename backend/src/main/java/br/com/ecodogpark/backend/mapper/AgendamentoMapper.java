@@ -51,7 +51,8 @@ public class AgendamentoMapper {
         return new PetsDoTutorResponse(
                 pet.getIdPet(),
                 pet.getNome(),
-                pet.getStatusAdaptacao()
+                pet.getStatusAdaptacao(),
+                pet.getFotoUrl()
         );
     }
 

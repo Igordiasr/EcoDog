@@ -13,7 +13,9 @@ public record PetFeedMonitorResponse(
         @Schema(description = "Nome do tutor do pet", example = "Maria Silva")
         String nomeTutor,
         @Schema(description = "Observação geral do cadastro do pet")
-        String observacao
+        String observacao,
+        @Schema(description = "URL da foto do pet")
+        String fotoUrl
 //        List<String> alergias
 ) {
 }

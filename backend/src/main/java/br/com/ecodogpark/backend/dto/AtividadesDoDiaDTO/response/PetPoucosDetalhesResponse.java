@@ -13,6 +13,8 @@ public record PetPoucosDetalhesResponse(
         @Schema(description = "Identificador da participação do pet na atividade", example = "1")
         Long idParticipacaoDoPet,
         @Schema(description = "Identificador do agendamento", example = "1")
-        Long idAgendamento
+        Long idAgendamento,
+        @Schema(description = "URL da foto do pet")
+        String fotoUrl
 ) {
 }

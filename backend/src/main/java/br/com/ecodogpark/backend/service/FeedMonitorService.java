@@ -57,7 +57,8 @@ public class FeedMonitorService {
                 pet.nome(),
                 pet.raca(),
                 tutor.nome(),
-                pet.observacao()
+                pet.observacao(),
+                pet.fotoUrl()
         );
     }
 

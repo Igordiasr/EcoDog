@@ -38,7 +38,8 @@ public interface AgendamentoRepository extends JpaRepository<AgendamentosEntity,
             a.tutorCheckout,
             a.pertences,
             a.racaoMarca,
-            a.racaoQuantidade
+            a.racaoQuantidade,
+            p.fotoUrl
         )
         FROM AgendamentosEntity a
         JOIN a.fkPet p

@@ -33,6 +33,8 @@ public record DBAtividadesResponse(
         @Schema(description = "Nome do pet", example = "Thor")
         String nomeDoPet,
         @Schema(description = "Número do grupo de pets", example = "1")
-        Integer grupo
+        Integer grupo,
+        @Schema(description = "URL da foto do pet")
+        String fotoUrl
 ) {
 }

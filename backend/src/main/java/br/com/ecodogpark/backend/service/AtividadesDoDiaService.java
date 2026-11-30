@@ -50,7 +50,8 @@ public class AtividadesDoDiaService {
                                                 pet.idPet(),
                                                 pet.nomeDoPet(),
                                                 pet.idParticipacaoDoPet(),
-                                                pet.idAgendamento()
+                                                pet.idAgendamento(),
+                                                pet.fotoUrl()
                                         ))
                                         .toList();
                                 return new GrupoPetsResponse(numeroGrupo, petsGrupo);

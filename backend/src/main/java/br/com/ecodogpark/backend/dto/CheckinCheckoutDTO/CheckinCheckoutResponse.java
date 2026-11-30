@@ -31,6 +31,8 @@ public record CheckinCheckoutResponse(
         @Schema(description = "Marca da ração do pet")
         String racaoMarca,
         @Schema(description = "Quantidade")
-        String quantidade
+        String quantidade,
+        @Schema(description = "URL da foto do pet")
+        String fotoUrl
 ) {
 }

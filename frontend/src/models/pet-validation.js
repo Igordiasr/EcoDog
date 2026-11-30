@@ -38,7 +38,9 @@ export function validatePetField(key, value, required = false, today = new Date(
         if (!iso)
             return 'Data inválida';
         const localToday = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-        if (key === 'validade' && iso < localToday || key !== 'validade' && (iso > localToday || key === 'nascimento' && iso === localToday))
+        if (key === 'validade' && iso < localToday)
+            return 'A validade deve ser hoje ou uma data futura.';
+        if (key !== 'validade' && (iso > localToday || key === 'nascimento' && iso === localToday))
             return 'Data inválida';
     }
     if (/contato|telefone/.test(key) && !/^\d{10,11}$/.test(text.replace(/\D/g, '')))

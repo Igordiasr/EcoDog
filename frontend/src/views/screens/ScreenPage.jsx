@@ -12,7 +12,7 @@ import { bookingDate, bookingMonth, selectionForService, toggleBookingDate, vali
 import { buildBookingCart } from '../../viewmodels/booking-cart';
 import { createPetDraft } from '../../viewmodels/pet-draft';
 import { registerTutorPet } from '../../models/pet-registration';
-import { loadTutorPets, petEditFieldsFromList } from '../../models/tutor-pets';
+import { loadTutorPetDetails, petEditForm } from '../../models/tutor-pets';
 import { loadCurrentUserName } from '../../models/current-user';
 import { availableBookingDates, bookingPets, bookingBudget, matchingBookingService, saveTutorBooking } from '../../api/tutor-booking';
 import { validatePetForm, validatePetPhoto } from '../../models/pet-validation';
@@ -89,6 +89,9 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
     const editPetId = editPetParam === null ? undefined : editPetParam.toLowerCase();
     const [editPetReady, setEditPetReady] = useState(false);
     const [editPetFound, setEditPetFound] = useState(false);
+    const [editPet, setEditPet] = useState(null);
+    const [editPetError, setEditPetError] = useState('');
+    const [editPetAttempt, setEditPetAttempt] = useState(0);
     const mobile = useMobile();
     const dashboard = useDashboard(id === 'TL13', preview, api, dashboardSource);
     const managementCalendar = useManagementCalendar(id === 'TL14', preview, api, calendarSource);
@@ -244,6 +247,8 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
     useEffect(() => {
         setEditPetReady(false);
         setEditPetFound(false);
+        setEditPet(null);
+        setEditPetError('');
         if (id !== 'TL06' || preview) return;
         setFields({});
         setAllergies([]);
@@ -251,22 +256,24 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
         setPetErrors({});
         setPetPhoto(null);
         setPhoto('');
-        if (editPetId === undefined) return;
+        if (editPetId === undefined) { setBusy(false); return; }
         const controller = new AbortController();
         setBusy(true);
         setFields({});
-        loadTutorPets(import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080', session, controller.signal).then(pets => {
+        loadTutorPetDetails(import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080', session, editPetId, controller.signal).then(pet => {
             if (controller.signal.aborted) return;
-            const pet = pets.find(pet => pet.idPet.toLowerCase() === editPetId);
-            if (!pet) throw new Error('Pet não encontrado na sua lista.');
-            setFields(petEditFieldsFromList(pet));
+            const form = petEditForm(pet);
+            setFields(form.fields);
+            setPetRecords(form.records);
+            setAllergies(form.allergies);
+            petRecordSequence.current = form.sequence;
             setPhoto(resolvePetPhotoUrl(pet.fotoUrl));
+            setEditPet(pet);
             setEditPetFound(true);
-            setEditPetReady(false);
-            setMessage('Edição indisponível: a consulta não retorna os dados completos de saúde. Salvar poderia apagar vacinas, alergias e medicações existentes. Nenhum dado será alterado.');
-        }).catch(error => { if (!controller.signal.aborted) setMessage(error.message); }).finally(() => { if (!controller.signal.aborted) setBusy(false); });
+            setEditPetReady(true);
+        }).catch(() => { if (!controller.signal.aborted) setEditPetError('Não foi possível consultar a ficha completa do pet. Tente novamente antes de editar.'); }).finally(() => { if (!controller.signal.aborted) setBusy(false); });
         return () => controller.abort();
-    }, [id, preview, editPetId, session?.token, session?.id]);
+    }, [id, preview, editPetId, session?.token, session?.id, editPetAttempt]);
     const bookingReference = id === 'TL09' ? bookingDesign?.desktop : design?.desktop;
     const bookingDates = service === 'Creche' ? recurringBookingDates(bookingReference, crecheWeekdays, monthOffset) : selectedDates;
     useEffect(() => {
@@ -420,7 +427,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
     };
     const run = async (operation, needsValidation = false) => {
         if (operation === 'savePet' && editPetId !== undefined && !editPetReady) {
-            setMessage('Edição indisponível: a consulta não retorna a saúde completa do pet. Volte para Meus Pets; nenhum dado será alterado.');
+            setMessage('Aguarde a consulta completa do pet antes de salvar.');
             return;
         }
         if (operation === 'savePet' && id === 'TL06' && !preview && (petHealthCatalog.loading || petHealthCatalog.loadError)) {
@@ -463,7 +470,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
             const result = integratedBooking
                 ? await saveTutorBooking(bookingBaseUrl, session, selectedBookingService, pets, bookingDates)
                 : operation === 'savePet' && id === 'TL06' && !dialog && !preview
-                ? await registerTutorPet(import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080', session, petDraft, petHealthCatalog.data, undefined, editPetId)
+                ? await registerTutorPet(import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080', session, petDraft, petHealthCatalog.data, undefined, editPetId, editPet)
                 : await api.execute(operation, petDraft || (dialog ? dialogFields : fields));
             setMessage(result.message);
             if (operation === 'book') {
@@ -940,6 +947,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
             if (['rAmJV', 'zCeQs'].includes(node.id)) return { ...node, children: ['Consulte os serviços e gerencie os planos cadastrados.'] };
         }
         if (id === 'TL06' && !nodes(node).length && ['Adicionar', '+ Adicionar', '+  Adicionar', 'Adicionar alergia'].includes(content(node).trim())) return { ...node, className: 'hidden', children: [] };
+        if (id === 'TL06' && editPetId !== undefined && !nodes(node).length && content(node).trim() === 'Cadastro de pet') return { ...node, children: ['Editar pet'] };
         if (['TL10', 'TL11', 'TL12', 'TL13', 'TL14', 'TL15', 'TL16', 'TL17'].includes(id) && node.name === 'Ajuda') return { ...node, className: 'hidden', children: [] };
         if (['TL10', 'TL11', 'TL12'].includes(id) && node.name === 'Navegação' && nodes(node).length) {
             return { ...node, children: node.children.filter(child => typeof child === 'string' || !/Feed do Monitor|Diário do Pet/.test(content(child))).map(child => typeof child === 'string' ? child : enhance(child, inDashboardForm)) };
@@ -1090,7 +1098,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
                     const updated = validatePetForm({ ...fields, [key]: value }, petRecords);
                     return Object.fromEntries(Object.keys(errors).filter(key => updated[key]).map(key => [key, updated[key]]));
                 });
-        }, tutorPets: id === 'TL05' ? tutorPets : undefined, petHealthCatalog: id === 'TL06' ? petHealthCatalog : undefined, managementCalendar: id === 'TL14' ? managementCalendar : undefined, dashboard: id === 'TL13' ? dashboard : undefined, activityIndex, petRecords, petErrors, removePetRecord, petAllergies: allergies, setPetAllergies: setAllergies, action, day, selectedDates: bookingDates, crecheWeekdays, cart, removeDate: (date) => { if (service !== 'Creche')
+        }, tutorPets: id === 'TL05' ? tutorPets : undefined, petHealthCatalog: id === 'TL06' ? petHealthCatalog : undefined, originalPet: id === 'TL06' ? editPet : null, managementCalendar: id === 'TL14' ? managementCalendar : undefined, dashboard: id === 'TL13' ? dashboard : undefined, activityIndex, petRecords, petErrors, removePetRecord, petAllergies: allergies, setPetAllergies: setAllergies, action, day, selectedDates: bookingDates, crecheWeekdays, cart, removeDate: (date) => { if (service !== 'Creche')
             setSelectedDates(dates => dates.filter(selected => selected !== date)); }, service, pets, busy: busy || monitorFeed.saving || id === 'TL10' && !preview && (monitorFeed.loading || !monitorFeed.data) || id === 'TL13' && dashboard.saving || id === 'TL14' && managementCalendar.saving, search: fields.pesquisa || '', monthOffset };
     const screen = ['TL15', 'TL16'].includes(id) && !preview ? null : design && (mobile ? design.steps[step] || design.mobile : design.desktop);
     const managementHeader = ['TL15', 'TL16'].includes(id) && !preview && design && findDesignNode(mobile ? design.mobile : design.desktop, 'Cabeçalho');
@@ -1103,6 +1111,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
     if (id === 'TL11' && !preview && presence.error) pageNotices.push({ message: presence.error, error: true });
     if (id === 'TL12' && !preview && dailyActivities.error) pageNotices.push({ message: dailyActivities.error, error: true, retry: dailyActivities.retry, disabled: dailyActivities.saving || dailyActivities.loading });
     if (id === 'TL06' && petHealthCatalog.message) pageNotices.push({ message: petHealthCatalog.message, error: petHealthCatalog.loadError, retry: petHealthCatalog.loadError ? petHealthCatalog.retry : undefined });
+    if (id === 'TL06' && editPetError) pageNotices.push({ message: editPetError, error: true, retry: () => setEditPetAttempt(value => value + 1) });
     if (id === 'TL13' && (dashboard.loading || dashboard.loadError)) pageNotices.push({ message: dashboard.loadError || 'Carregando suas informações…', error: !!dashboard.loadError });
     const pageFeedback = <>
       {preview && <aside className="preview-bar" aria-label="Prévia de desenvolvimento">
@@ -1114,7 +1123,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
     </>;
     return <>
     <a className="skip-link" href="#main-content">Ir para o conteúdo</a>
-    <main id="main-content" tabIndex={-1} className={`design-page ${mobile ? 'design-mobile' : 'design-desktop'}${['TL01', 'TL08', 'TL09'].includes(id) ? ' institutional-page' : ''}${id === 'TL07' ? ' diary-page' : ''}${id === 'TL06' ? ' pet-registration-page' : ''}${id === 'TL10' ? ' monitor-feed-page' : ''}${id === 'TL13' ? ' dashboard-page' : ''}${id === 'TL14' ? ' management-calendar-page' : ''}`} aria-label={info.name}>
+    <main id="main-content" tabIndex={-1} className={`design-page ${mobile ? 'design-mobile' : 'design-desktop'}${['TL01', 'TL08', 'TL09'].includes(id) ? ' institutional-page' : ''}${id === 'TL07' ? ' diary-page' : ''}${id === 'TL06' ? ' pet-registration-page' : ''}${id === 'TL10' ? ' monitor-feed-page' : ''}${id === 'TL13' ? ' dashboard-page' : ''}${id === 'TL14' ? ' management-calendar-page' : ''}`} aria-label={editPetId !== undefined ? 'Editar pet' : info.name}>
       {id === 'TL15' && !preview && <UserManagement session={session} header={managementHeader && <DesignContext.Provider value={{ ...context, session }}><DesignRenderer node={managementHeader}/></DesignContext.Provider>} />}
       {id === 'TL16' && !preview && <ClientManagement key={session?.token} session={session} header={managementHeader && <DesignContext.Provider value={{ ...context, session }}><DesignRenderer node={managementHeader}/></DesignContext.Provider>} />}
       {id === 'TL06' && !preview && editPetId !== undefined && editPetFound && petPhoto && <div className="dialog-actions"><button type="button" className="management-button" disabled={busy} onClick={async () => {
@@ -1127,7 +1136,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
           finally { setBusy(false); }
       }}>Enviar foto selecionada</button></div>}
        {screen && <DesignContext.Provider value={{ ...context, session, pageFeedback, monitorObservations: monitorFeed.observations, retryMonitorObservations: monitorFeed.retryObservations, addHealthRecord: (kind, values) => { const recordId = petRecordSequence.current++; setPetRecords(records => ({ ...records, [kind]: [...records[kind], recordId] })); setFields(fields => ({ ...fields, ...Object.fromEntries(Object.entries(values).map(([key, value]) => [`${kind}.${recordId}.${key}`, value])) })); }, presenceIntegrated: id === 'TL11' && !preview, dailyActivities: id === 'TL12' && !preview ? dailyActivities : undefined, busy: context.busy || presence.saving || dailyActivities.saving }}>
-        <form ref={formRef} onSubmit={e => e.preventDefault()} aria-label={info.name}>
+        <form ref={formRef} onSubmit={e => e.preventDefault()} aria-label={editPetId !== undefined ? 'Editar pet' : info.name}>
           <DesignRenderer node={enhance(id === 'TL10' && !preview ? integratedMonitorDesign(screen, monitorFeed) : id === 'TL07' && !preview ? integratedPetDiaryDesign(screen, petDiary, diaryDay) : screen)} root/>
         </form>
       </DesignContext.Provider>}
@@ -1144,7 +1153,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
                         return;
                     }
                     setPetPhoto(file);
-                    setMessage(editPetId === undefined ? 'Foto selecionada. Ela será enviada após o cadastro do pet.' : 'Foto selecionada. Use “Enviar foto selecionada” para enviá-la.');
+                    setMessage(editPetId === undefined ? 'Foto selecionada. Ela será enviada após o cadastro do pet.' : 'Foto selecionada. Envie agora ou ao salvar as alterações.');
                 }
                 if (photoRef.current)
                     URL.revokeObjectURL(photoRef.current);

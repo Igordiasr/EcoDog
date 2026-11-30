@@ -7,6 +7,9 @@ import { validatePetPhoto } from './pet-validation';
 export function petRegistrationBody(draft, catalog = {}) {
     if (!['Sim', 'Não', true, false].includes(draft.convenio)) throw new Error('Informe se o pet possui convênio.');
     const idFor = (kind, name) => {
+        const saved = { vacinas: ['vacinasDoPet', 'idVacina'], medicamentos: ['medicacoesDoPet', 'idMedicacao'], alergias: ['alergiasDoPet', 'idAlergia'] }[kind];
+        const existing = draft.originalPet?.[saved[0]]?.find(item => item.nome === name);
+        if (existing) return existing[saved[1]];
         const matches = (catalog[kind] || []).filter(item => item.name === name);
         if (matches.length !== 1 || !Number.isSafeInteger(matches[0].id) || matches[0].id < 1) throw new Error(`Não foi possível identificar ${name} no catálogo. Atualize a página e tente novamente.`);
         return matches[0].id;
@@ -22,13 +25,17 @@ export function petRegistrationBody(draft, catalog = {}) {
     };
 }
 
-export async function registerTutorPet(baseUrl, session, draft, catalog, request, petId) {
+export async function registerTutorPet(baseUrl, session, draft, catalog, request, petId, originalPet) {
     const authenticated = sessionFromToken(session?.token);
     if (!authenticated || authenticated.profile !== 'tutor' || authenticated.id !== String(session?.id).toLowerCase()) throw new Error('Sua sessão expirou. Entre novamente para cadastrar seu pet.');
-    const body = petRegistrationBody(draft, catalog);
     uuid(authenticated.id, 'tutor');
     if (petId !== undefined && !isUuid(petId)) throw new Error('Identificador do pet inválido.');
-    if (petId !== undefined) throw new Error('Edição indisponível: a consulta não retorna os registros completos de saúde. Nenhum dado será apagado.');
+    if (petId !== undefined) {
+        if (originalPet?.idPet?.toLowerCase() !== petId.toLowerCase() || originalPet?.idTutor?.toLowerCase() !== authenticated.id || !['vacinasDoPet', 'medicacoesDoPet', 'alergiasDoPet'].every(key => Array.isArray(originalPet[key]))) throw new Error('Consulte os dados completos do pet antes de salvar.');
+        const current = { vacinasDoPet: (draft.vacinas || []).map(item => item.vacina), medicacoesDoPet: (draft.medicamentos || []).map(item => item.remedio), alergiasDoPet: draft.allergies || [] };
+        if (Object.keys(current).some(key => originalPet[key].some(item => !current[key].includes(item.nome)))) throw new Error('Não é possível remover registros de saúde já cadastrados.');
+    }
+    const body = petRegistrationBody({ ...draft, originalPet }, catalog);
     if (draft.photo) {
         const error = validatePetPhoto(draft.photo);
         if (error) throw new Error(error);
@@ -36,6 +43,7 @@ export async function registerTutorPet(baseUrl, session, draft, catalog, request
     try {
         const result = await requestJson(baseUrl, `/tutores/${encodeURIComponent(authenticated.id)}/pets${petId === undefined ? '' : `/${petId}`}`, { method: petId === undefined ? 'POST' : 'PUT', headers: { Authorization: `Bearer ${authenticated.token}` }, body }, undefined, request);
         if (!isUuid(result?.idPet)) throw new Error('Resposta do cadastro inesperada. Confira Meus Pets antes de tentar novamente.');
+        if (petId !== undefined && result.idPet.toLowerCase() !== petId.toLowerCase()) throw new Error('Não foi possível confirmar a atualização do pet.');
         let message = petId === undefined ? 'Pet cadastrado com sucesso.' : 'Pet atualizado com sucesso.';
         if (draft.photo) {
             try {

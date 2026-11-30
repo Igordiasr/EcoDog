@@ -10,6 +10,7 @@ export function PetHealthSection({ kind, ctx }) {
     const records = kind === 'alergias' ? ctx.petAllergies || [] : ctx.petRecords[kind];
     const selectedNames = kind === 'alergias' ? records : records.map(id => ctx.fields[`${kind}.${id}.${key}`]);
     const catalog = ctx.petHealthCatalog;
+    const originalItems = ctx.originalPet?.[kind === 'vacinas' ? 'vacinasDoPet' : kind === 'medicamentos' ? 'medicacoesDoPet' : 'alergiasDoPet'] || [];
     const editing = catalog?.editor?.inline && catalog.editor.kind === kind;
     const extras = kind === 'vacinas' ? [['data', 'Data de aplicação'], ['validade', 'Validade']] : kind === 'medicamentos' ? [['dosagem', 'Dosagem'], ['frequencia', 'Frequência']] : [];
     const add = (name, values = {}) => {
@@ -37,11 +38,13 @@ export function PetHealthSection({ kind, ctx }) {
             </div>}
         </div>
         {!catalog?.loading && !catalog?.loadError && !items.length && <p className="pet-health-notice" role="status">Catálogo vazio. Use “Outros” para cadastrar um item.</p>}
+        {originalItems.length > 0 && <p className="pet-health-notice">Registros já cadastrados não podem ser removidos pelo sistema; é possível atualizar seus detalhes.</p>}
         {!records.length && <p className="pet-health-empty">Nenhum item adicionado.</p>}
         <ul className="pet-health-cards" aria-label={{ vacinas: 'Vacinas adicionadas', medicamentos: 'Remédios controlados adicionados', alergias: 'Alergias adicionadas' }[kind]}>{records.map(record => {
             const name = kind === 'alergias' ? record : ctx.fields[`${kind}.${record}.${key}`];
+            const original = originalItems.some(item => item.nome === name);
             return <li key={record}>
-                <div className="pet-health-card-header"><strong>{name}</strong><button type="button" className="pet-health-remove" disabled={ctx.busy} aria-label={`Remover ${name}`} onClick={() => kind === 'alergias' ? ctx.setPetAllergies(records.filter(item => item !== record)) : ctx.removePetRecord(kind, record)}>Remover</button></div>
+                <div className="pet-health-card-header"><strong>{name}</strong><button type="button" className="pet-health-remove" disabled={ctx.busy || original} title={original ? 'A remoção deste registro ainda não é suportada.' : undefined} aria-label={`Remover ${name}`} onClick={() => kind === 'alergias' ? ctx.setPetAllergies(records.filter(item => item !== record)) : ctx.removePetRecord(kind, record)}>Remover</button></div>
                 {kind !== 'alergias' && <div className="pet-health-fields">{extras.map(([field, title]) => <div className="pet-health-field" key={field}><label htmlFor={`${kind}-${record}-${field}`}>{title}</label><PetField id={`${kind}-${record}-${field}`} label={title} fieldKey={field} className="" value={ctx.fields[`${kind}.${record}.${field}`] || ''} required error={ctx.petErrors?.[`${kind}.${record}.${field}`]} readonly={ctx.busy} onChange={value => ctx.setField(`${kind}.${record}.${field}`, value)}/></div>)}{kind === 'medicamentos' && <label className="pet-health-field">Em uso<select className="design-input" value={ctx.fields[`${kind}.${record}.emUso`] || 'Sim'} disabled={ctx.busy} onChange={event => ctx.setField(`${kind}.${record}.emUso`, event.target.value)}><option>Sim</option><option>Não</option></select></label>}</div>}
             </li>;
         })}</ul></div>;

@@ -17,7 +17,8 @@ import static org.junit.jupiter.api.Assertions.*;
         "twilio.account-sid=test", "twilio.auth-token=test", "twilio.webhook-url=http://localhost/test",
         "twilio.whatsapp-number=whatsapp:+5511000000000", "twilio.content-sid=test",
         "resend.api-key=test", "resend.from=test@example.invalid",
-        "app.frontend.reset-password-url=http://localhost:5173/redefinir-senha"
+        "app.frontend.reset-password-url=http://localhost:5173/redefinir-senha",
+        "app.upload.dir=${java.io.tmpdir}/ecodog-test-uploads"
 })
 class CorsTest {
     @LocalServerPort
@@ -45,6 +46,15 @@ class CorsTest {
         var conta = preflight("/tutores/conta/550e8400-e29b-41d4-a716-446655440000", origin, "PUT", "authorization,content-type");
         assertEquals(200, conta.statusCode());
         assertEquals(origin, conta.headers().firstValue("Access-Control-Allow-Origin").orElseThrow());
+
+        var foto = preflight("/pets/550e8400-e29b-41d4-a716-446655440000/foto", origin, "POST", "authorization,content-type");
+        assertEquals(200, foto.statusCode());
+        assertEquals(origin, foto.headers().firstValue("Access-Control-Allow-Origin").orElseThrow());
+        assertEquals("true", foto.headers().firstValue("Access-Control-Allow-Credentials").orElseThrow());
+
+        var saude = preflight("/tutores/550e8400-e29b-41d4-a716-446655440000/pets/550e8400-e29b-41d4-a716-446655440001", origin, "GET", "authorization");
+        assertEquals(200, saude.statusCode());
+        assertEquals(origin, saude.headers().firstValue("Access-Control-Allow-Origin").orElseThrow());
     }
 
     @ParameterizedTest
@@ -53,5 +63,8 @@ class CorsTest {
         var response = preflight("/auth/cadastrar", origin, "POST", "content-type");
         assertEquals(403, response.statusCode());
         assertTrue(response.headers().firstValue("Access-Control-Allow-Origin").isEmpty());
+        var foto = preflight("/pets/550e8400-e29b-41d4-a716-446655440000/foto", origin, "POST", "authorization,content-type");
+        assertEquals(403, foto.statusCode());
+        assertTrue(foto.headers().firstValue("Access-Control-Allow-Origin").isEmpty());
     }
 }

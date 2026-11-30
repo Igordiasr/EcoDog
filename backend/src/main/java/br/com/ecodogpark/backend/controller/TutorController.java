@@ -2,6 +2,7 @@ package br.com.ecodogpark.backend.controller;
 
 import br.com.ecodogpark.backend.dto.TutorDTO.request.*;
 import br.com.ecodogpark.backend.dto.TutorDTO.response.*;
+import br.com.ecodogpark.backend.config.JWTUserData;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -17,7 +18,9 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 @Tag(name = "Requisições tutor", description = "Endpoints para requisições relacionadas ao tutor")
 @RestController
@@ -80,6 +83,22 @@ public class  TutorController {
             @Parameter(description = "Identificador do tutor", example = "68736f5d-7587-51fc-9101-46a148dc4852")
             @PathVariable UUID idTutor
     ) { return tutorService.listarPets(idTutor); }
+
+    @Operation(summary = "Consultar ficha e saúde do pet", description = "Retorna os dados cadastrais, vacinas, medicações e alergias do pet pertencente ao tutor autenticado")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Ficha do pet encontrada"),
+            @ApiResponse(responseCode = "403", description = "Pet ou tutor não pertence à sessão autenticada"),
+            @ApiResponse(responseCode = "404", description = "Tutor ou pet não encontrado")
+    })
+    @PreAuthorize("hasRole('TUTOR')")
+    @GetMapping("/{idTutor}/pets/{idPet}")
+    public DetalhesPetResponse detalhesPet(@PathVariable UUID idTutor, @PathVariable UUID idPet,
+                                          @Parameter(hidden = true) @AuthenticationPrincipal JWTUserData usuario) {
+        if (usuario == null || !idTutor.equals(usuario.userId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acesso permitido apenas ao próprio tutor");
+        }
+        return tutorService.buscarDetalhesPet(idTutor, idPet);
+    }
 
     @Operation(summary = "Lista as alergias cadastradas", description = "Requisição para listar todas as alergias disponíveis no catálogo compartilhado entre os tutores")
     @ApiResponses({@ApiResponse(responseCode = "200", description = "Alergias listadas com sucesso")})

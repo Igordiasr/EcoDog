@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { DesignContext, DesignRenderer } from '../components/DesignRenderer';
 import { Menu } from '../components/Menu';
@@ -12,7 +12,7 @@ import { bookingDate, bookingMonth, selectionForService, toggleBookingDate, vali
 import { buildBookingCart } from '../../viewmodels/booking-cart';
 import { createPetDraft } from '../../viewmodels/pet-draft';
 import { registerTutorPet } from '../../models/pet-registration';
-import { loadTutorPets } from '../../models/tutor-pets';
+import { loadTutorPets, petEditFieldsFromList } from '../../models/tutor-pets';
 import { loadCurrentUserName } from '../../models/current-user';
 import { availableBookingDates, bookingPets, bookingBudget, matchingBookingService, saveTutorBooking } from '../../api/tutor-booking';
 import { validatePetForm, validatePetPhoto } from '../../models/pet-validation';
@@ -46,6 +46,8 @@ import { monitorPreviewWithoutPetIds } from '../design/monitor-preview';
 import { petPhotoDesign } from '../design/pet-photo';
 import { findDesignNode } from '../design/structure-booking';
 import { usePetHealthCatalog } from '../../models/pet-health-catalog';
+import { createPetHealthSource } from '../../api/pet-health-api';
+import { resolvePetPhotoUrl, uploadPetPhoto } from '../../api/pet-photo-api';
 import { PetCatalogDialog } from '../components/PetCatalogDialog';
 import { addValidityToVaccineRecord, petInsuranceField, vaccineValidityField } from '../design/pet-health';
 import { useTutorPets } from '../../viewmodels/use-tutor-pets';
@@ -86,10 +88,12 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
     const editPetParam = id === 'TL06' && !preview ? new URLSearchParams(location.search).get('editar') : null;
     const editPetId = editPetParam === null ? undefined : editPetParam.toLowerCase();
     const [editPetReady, setEditPetReady] = useState(false);
+    const [editPetFound, setEditPetFound] = useState(false);
     const mobile = useMobile();
     const dashboard = useDashboard(id === 'TL13', preview, api, dashboardSource);
     const managementCalendar = useManagementCalendar(id === 'TL14', preview, api, calendarSource);
-    const petHealthCatalog = usePetHealthCatalog(id === 'TL06' && preview, preview, petHealthCatalogSource);
+    const healthSource = useMemo(() => petHealthCatalogSource || (!preview && session?.token ? createPetHealthSource(import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080', session.token) : undefined), [petHealthCatalogSource, preview, session?.token]);
+    const petHealthCatalog = usePetHealthCatalog(id === 'TL06', preview, healthSource);
     const tutorPets = useTutorPets(id === 'TL05', session);
     const presence = usePresence(['TL11', 'TL10'].includes(id) && !preview, session);
     const dailyActivities = useDailyActivities(id === 'TL12' && !preview, session);
@@ -199,7 +203,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
         setStep(0);
         setFields({});
         setDialog('');
-        setMessage('');
+        setMessage(location.state?.message || '');
         setMenu(false);
         setRepeats({});
         setDay(id === 'TL14' ? 15 : 13);
@@ -207,6 +211,10 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
         setPets(id === 'TL03' && !preview ? [] : ['Thor', 'Mel', 'Luke']);
         setMonthOffset(bookingScreen && !preview ? currentBookingMonthOffset() : 0);
         setAllergies([]);
+        setPetRecords({ vacinas: [], medicamentos: [] });
+        setPetErrors({});
+        setPetPhoto(null);
+        petRecordSequence.current = 1;
         setPhoto('');
         setSelectedDates(!preview ? [] : ['2026-08-13']);
         if (id === 'TL09')
@@ -235,6 +243,14 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
     }, [id]);
     useEffect(() => {
         setEditPetReady(false);
+        setEditPetFound(false);
+        if (id !== 'TL06' || preview) return;
+        setFields({});
+        setAllergies([]);
+        setPetRecords({ vacinas: [], medicamentos: [] });
+        setPetErrors({});
+        setPetPhoto(null);
+        setPhoto('');
         if (editPetId === undefined) return;
         const controller = new AbortController();
         setBusy(true);
@@ -243,12 +259,14 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
             if (controller.signal.aborted) return;
             const pet = pets.find(pet => pet.idPet.toLowerCase() === editPetId);
             if (!pet) throw new Error('Pet não encontrado na sua lista.');
-            setFields({ nome: pet.nome, raca: pet.raca || '', sexo: pet.sexo || '', castrado: pet.castrado === true ? 'Sim' : pet.castrado === false ? 'Não' : '', nascimento: pet.dataNascimento?.split('-').reverse().join('/') || '', veterinario: pet.veterinario || '', contato: pet.telefoneVeterinario || '', convenio: typeof pet.convenio === 'boolean' ? pet.convenio ? 'Sim' : 'Não' : '', obs: pet.observacao || '', 'relacionamento-com-outros-pets': pet.relacaoComOutros || '' });
+            setFields(petEditFieldsFromList(pet));
+            setPhoto(resolvePetPhotoUrl(pet.fotoUrl));
+            setEditPetFound(true);
             setEditPetReady(false);
             setMessage('Edição indisponível: a consulta não retorna os dados completos de saúde. Salvar poderia apagar vacinas, alergias e medicações existentes. Nenhum dado será alterado.');
         }).catch(error => { if (!controller.signal.aborted) setMessage(error.message); }).finally(() => { if (!controller.signal.aborted) setBusy(false); });
         return () => controller.abort();
-    }, [editPetId, session?.token, session?.id]);
+    }, [id, preview, editPetId, session?.token, session?.id]);
     const bookingReference = id === 'TL09' ? bookingDesign?.desktop : design?.desktop;
     const bookingDates = service === 'Creche' ? recurringBookingDates(bookingReference, crecheWeekdays, monthOffset) : selectedDates;
     useEffect(() => {
@@ -377,7 +395,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
         }
         if (id === 'TL06' && !dialog) {
             const registrationFields = preview ? fields : Object.fromEntries(Object.entries(fields).filter(([key]) => !key.startsWith('alergia-')));
-            const errors = validatePetForm(registrationFields, preview ? petRecords : { vacinas: [], medicamentos: [] }, !preview);
+            const errors = validatePetForm(registrationFields, petRecords, !preview);
             const stepKeys = [['nome', 'nascimento', 'raca', 'sexo', 'castrado', 'convenio'], ['veterinario', 'contato', 'relacionamento-com-outros-pets', 'obs'], ['vacinas.'], ['alergia-'], ['medicamentos.']][step];
             const relevant = allPetFields || !mobile || step === 5 ? errors : Object.fromEntries(Object.entries(errors).filter(([key]) => stepKeys?.some(prefix => key === prefix || key.startsWith(prefix))));
             setPetErrors(relevant);
@@ -403,6 +421,14 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
     const run = async (operation, needsValidation = false) => {
         if (operation === 'savePet' && editPetId !== undefined && !editPetReady) {
             setMessage('Edição indisponível: a consulta não retorna a saúde completa do pet. Volte para Meus Pets; nenhum dado será alterado.');
+            return;
+        }
+        if (operation === 'savePet' && id === 'TL06' && !preview && (petHealthCatalog.loading || petHealthCatalog.loadError)) {
+            setMessage('Não foi possível confirmar o catálogo de saúde. Atualize o catálogo antes de salvar.');
+            return;
+        }
+        if (operation === 'savePet' && id === 'TL06' && petHealthCatalog.editor) {
+            setMessage('Conclua ou cancele o cadastro do item de saúde antes de salvar o pet.');
             return;
         }
         const integratedBooking = operation === 'book' && id === 'TL03' && !preview;
@@ -437,7 +463,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
             const result = integratedBooking
                 ? await saveTutorBooking(bookingBaseUrl, session, selectedBookingService, pets, bookingDates)
                 : operation === 'savePet' && id === 'TL06' && !dialog && !preview
-                ? await registerTutorPet(import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080', session, petDraft, undefined, undefined, editPetId)
+                ? await registerTutorPet(import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080', session, petDraft, petHealthCatalog.data, undefined, editPetId)
                 : await api.execute(operation, petDraft || (dialog ? dialogFields : fields));
             setMessage(result.message);
             if (operation === 'book') {
@@ -452,7 +478,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
             else if (operation === 'register')
                 go('TL02');
             else if (operation === 'savePet')
-                go('TL05');
+                navigate(preview ? '/prototipo/TL05' : '/tutor/pets', { state: { message: result.message } });
             else
                 close();
         }
@@ -843,6 +869,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
             return;
         }
         if (label === 'Adicionar foto') {
+            if (id === 'TL06' && editPetId !== undefined && !editPetFound) { setMessage('Aguarde a consulta do pet para selecionar a foto.'); return; }
             fileRef.current?.click();
             return;
         }
@@ -1075,7 +1102,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
     if (id === 'TL11' && preview) pageNotices.push({ message: 'Esta é uma demonstração. Os horários e registros de presença são exemplos.' });
     if (id === 'TL11' && !preview && presence.error) pageNotices.push({ message: presence.error, error: true });
     if (id === 'TL12' && !preview && dailyActivities.error) pageNotices.push({ message: dailyActivities.error, error: true, retry: dailyActivities.retry, disabled: dailyActivities.saving || dailyActivities.loading });
-    if (id === 'TL06' && petHealthCatalog.message) pageNotices.push({ message: petHealthCatalog.message });
+    if (id === 'TL06' && petHealthCatalog.message) pageNotices.push({ message: petHealthCatalog.message, error: petHealthCatalog.loadError, retry: petHealthCatalog.loadError ? petHealthCatalog.retry : undefined });
     if (id === 'TL13' && (dashboard.loading || dashboard.loadError)) pageNotices.push({ message: dashboard.loadError || 'Carregando suas informações…', error: !!dashboard.loadError });
     const pageFeedback = <>
       {preview && <aside className="preview-bar" aria-label="Prévia de desenvolvimento">
@@ -1090,6 +1117,15 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
     <main id="main-content" tabIndex={-1} className={`design-page ${mobile ? 'design-mobile' : 'design-desktop'}${['TL01', 'TL08', 'TL09'].includes(id) ? ' institutional-page' : ''}${id === 'TL07' ? ' diary-page' : ''}${id === 'TL06' ? ' pet-registration-page' : ''}${id === 'TL10' ? ' monitor-feed-page' : ''}${id === 'TL13' ? ' dashboard-page' : ''}${id === 'TL14' ? ' management-calendar-page' : ''}`} aria-label={info.name}>
       {id === 'TL15' && !preview && <UserManagement session={session} header={managementHeader && <DesignContext.Provider value={{ ...context, session }}><DesignRenderer node={managementHeader}/></DesignContext.Provider>} />}
       {id === 'TL16' && !preview && <ClientManagement key={session?.token} session={session} header={managementHeader && <DesignContext.Provider value={{ ...context, session }}><DesignRenderer node={managementHeader}/></DesignContext.Provider>} />}
+      {id === 'TL06' && !preview && editPetId !== undefined && editPetFound && petPhoto && <div className="dialog-actions"><button type="button" className="management-button" disabled={busy} onClick={async () => {
+          setBusy(true); setMessage('');
+          try {
+              await uploadPetPhoto(import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080', session, editPetId, petPhoto);
+              setPetPhoto(null);
+              setMessage('Foto enviada, mas o sistema ainda não a vincula ao cadastro para exibição.');
+          } catch (error) { setMessage(error.message); }
+          finally { setBusy(false); }
+      }}>Enviar foto selecionada</button></div>}
        {screen && <DesignContext.Provider value={{ ...context, session, pageFeedback, monitorObservations: monitorFeed.observations, retryMonitorObservations: monitorFeed.retryObservations, addHealthRecord: (kind, values) => { const recordId = petRecordSequence.current++; setPetRecords(records => ({ ...records, [kind]: [...records[kind], recordId] })); setFields(fields => ({ ...fields, ...Object.fromEntries(Object.entries(values).map(([key, value]) => [`${kind}.${recordId}.${key}`, value])) })); }, presenceIntegrated: id === 'TL11' && !preview, dailyActivities: id === 'TL12' && !preview ? dailyActivities : undefined, busy: context.busy || presence.saving || dailyActivities.saving }}>
         <form ref={formRef} onSubmit={e => e.preventDefault()} aria-label={info.name}>
           <DesignRenderer node={enhance(id === 'TL10' && !preview ? integratedMonitorDesign(screen, monitorFeed) : id === 'TL07' && !preview ? integratedPetDiaryDesign(screen, petDiary, diaryDay) : screen)} root/>
@@ -1097,7 +1133,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
       </DesignContext.Provider>}
       {menu && <Menu current={id} profile={info.profile || 'public'} go={go} close={closeMenu}/>}
     </main>
-    <input ref={fileRef} type="file" className="sr-only" tabIndex={-1} aria-hidden="true" accept="image/*" onChange={e => {
+    <input ref={fileRef} type="file" className="sr-only" tabIndex={-1} aria-hidden="true" accept="image/jpeg,image/png,image/webp" onChange={e => {
             const file = e.target.files?.[0];
             if (file) {
                 if (id === 'TL06') {
@@ -1108,12 +1144,13 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
                         return;
                     }
                     setPetPhoto(file);
-                    setMessage('Foto selecionada para o cadastro. Ela ficará disponível neste navegador.');
+                    setMessage(editPetId === undefined ? 'Foto selecionada. Ela será enviada após o cadastro do pet.' : 'Foto selecionada. Use “Enviar foto selecionada” para enviá-la.');
                 }
                 if (photoRef.current)
                     URL.revokeObjectURL(photoRef.current);
                 photoRef.current = URL.createObjectURL(file);
                 setPhoto(photoRef.current);
+                e.target.value = '';
             }
         }}/>
     {(screen || id === 'TL15') && (message || busy) && <div className="status-message" role={busy || message === 'Registro salvo no sistema.' ? 'status' : 'alert'} aria-live={busy || message === 'Registro salvo no sistema.' ? 'polite' : 'assertive'}>{busy ? 'Aguarde…' : userFeedback(message, 'Não foi possível concluir a ação. Confira as informações e tente novamente.')}<button type="button" aria-label="Fechar mensagem" onClick={() => setMessage('')}>×</button></div>}

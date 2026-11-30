@@ -14,7 +14,7 @@ export function createPetDraft(fields, allergies, records) {
     result.nascimento = petDateISO(fields.nascimento || '') || '';
     result.contato = (fields.contato || '').replace(/\D/g, '');
     for (const kind of ['vacinas', 'medicamentos'])
-        result[kind] = records[kind].filter(id => petRecordFields[kind].some(key => !!fields[`${kind}.${id}.${key}`]?.trim())).map(id => ({ ...Object.fromEntries(petRecordFields[kind].map(key => [key, key === 'data' ? petDateISO(fields[`${kind}.${id}.${key}`]) : (fields[`${kind}.${id}.${key}`] || '').trim()])), ...(kind === 'vacinas' && fields[`${kind}.${id}.validade`]?.trim() ? { validade: petDateISO(fields[`${kind}.${id}.validade`]) } : {}) }));
+        result[kind] = records[kind].filter(id => petRecordFields[kind].some(key => !!fields[`${kind}.${id}.${key}`]?.trim())).map(id => ({ ...Object.fromEntries(petRecordFields[kind].map(key => [key, key === 'data' ? petDateISO(fields[`${kind}.${id}.${key}`]) : (fields[`${kind}.${id}.${key}`] || '').trim()])), ...(kind === 'vacinas' && fields[`${kind}.${id}.validade`]?.trim() ? { validade: petDateISO(fields[`${kind}.${id}.validade`]) } : {}), ...(kind === 'medicamentos' ? { emUso: fields[`${kind}.${id}.emUso`] || 'Sim' } : {}) }));
     result.allergies = [...new Set([...allergies, ...(fields['alergia-outros'] === 'Sim' && fields['alergia-personalizada']?.trim() ? [fields['alergia-personalizada'].trim()] : [])])];
     return result;
 }

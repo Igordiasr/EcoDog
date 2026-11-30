@@ -1,6 +1,6 @@
-// fotoUrl is optional until the pet endpoints expose the uploaded image.
+import { resolvePetPhotoUrl } from '../../api/pet-photo-api';
 export function petPhotoDesign(node, fotoUrl, petName) {
-    const src = typeof fotoUrl === 'string' ? fotoUrl.trim() : '';
+    const src = resolvePetPhotoUrl(fotoUrl);
     return {
         ...node,
         tag: src ? 'img' : 'div',

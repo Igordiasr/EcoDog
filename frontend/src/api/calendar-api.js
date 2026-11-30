@@ -59,7 +59,7 @@ function parseDay(payload, expected, data) {
         if (typeof a.nome !== 'string' || !a.nome.trim() || (a.situacao != null && !statuses.includes(String(a.situacao))))
             throw new Error('Aluno agendado inválido.');
         const age = a.idade === null ? undefined : capacity(a.idade, 'idade');
-        const student = { id: id(a.idAgendamento, 'agendamento'), petId: uuid(a.idPet, 'pet'), date: expected, name: a.nome, breed: optionalText(a.raca, 'raça'), tutor: optionalText(a.tutor, 'tutor'), age, status: a.situacao };
+        const student = { id: id(a.idAgendamento, 'agendamento'), petId: uuid(a.idPet, 'pet'), date: expected, name: a.nome, breed: optionalText(a.raca, 'raça'), tutor: optionalText(a.tutor, 'tutor'), age, status: a.situacao, ...(typeof a.fotoUrl === 'string' ? { fotoUrl: a.fotoUrl } : {}) };
         data.students.push(student);
     });
 }

@@ -51,7 +51,7 @@ export function ManagementStudent({ row, photo, onRemove, saving = false }) {
     return <article className="management-student-card" aria-label={`Agendamento de ${row.name}`}>
         {awaitingConfirmation && <p className="management-student-pending-badge">Aguardando confirmação</p>}
         <div className="management-student-identification">
-            <div className="management-student-photo" aria-hidden="true">{photo}</div>
+            <div className="management-student-photo">{photo}</div>
             <div className="management-student-text">
                 <h3>{row.name}</h3>
                 <p>{row.breed || 'Raça não informada'} • {age}</p>

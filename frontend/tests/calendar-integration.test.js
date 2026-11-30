@@ -21,6 +21,13 @@ describe('integração do gerenciamento de calendário', () => {
         expect(data.students).toEqual([{ id: '15', petId: student.idPet, date: '2026-11-15', name: 'Mel', breed: 'SRD', age: 2, tutor: 'Ana', status: 'PENDENTE' }]);
     });
 
+    it.each([undefined, null, '', 'https://example.com/mel.webp'])('preserva foto opcional do aluno: %s', async fotoUrl => {
+        const student = { idAgendamento: 15, idPet: '550e8400-e29b-41d4-a716-446655440000', nome: 'Mel', raca: 'SRD', idade: 2, tutor: 'Ana', situacao: 'PENDENTE', fotoUrl };
+        const request = vi.fn().mockResolvedValueOnce(response([])).mockResolvedValueOnce(response({ ...day, alunosAgendados: [student] }));
+        const data = await createCalendarSource('http://localhost:8080', request, 'sessao').loadMonth('2026-11', '2026-11-15');
+        expect(data.students[0].fotoUrl).toBe(fotoUrl ?? undefined);
+    });
+
     it('preserva as vagas do outro serviço ao atualizar', async () => {
         const request = vi.fn().mockResolvedValueOnce(response(day)).mockResolvedValueOnce(response(day));
         const source = createCalendarSource('http://localhost:8080', request, 'sessao');

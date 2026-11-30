@@ -46,7 +46,7 @@ public interface MetaRepository extends JpaRepository<MetasEntity, Long> {
     );
 
     @Query("""
-            SELECT m, s FROM MetasEntity m JOIN m.servico s WHERE m.mesReferencia = :mesReferencia AND s.categoria =:servico
+            SELECT m FROM MetasEntity m JOIN FETCH m.servico s WHERE m.mesReferencia = :mesReferencia AND s.categoria = :servico
         """)
     List<MetasEntity> buscarMetaPorMesEServico(@Param("mesReferencia") LocalDate mesReferencia, @Param("servico") CategoriaServico servico);
 }

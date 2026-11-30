@@ -32,6 +32,13 @@ export function createMonitorFeedApi(baseUrl, request, token) {
             if (!value || value.length > 200) throw new Error('Informe uma observação de até 200 caracteres.');
             return write(`/feed-monitor/pet/${petId}/observacoes`, 'POST', { observacao: value }, signal).then(raw => ({ observacao: text(object(raw, 'observação salva').observacao, 'observação') }));
         },
+        async observations(petId, signal) {
+            uuid(petId, 'pet');
+            return list(await get(`/feed-monitor/pet/${petId}/observacoes`, signal), 'observações').map(raw => {
+                const item = object(raw, 'observação');
+                return { idObservacao: positiveId(item.idObservacao, 'observação'), observacao: text(item.observacao, 'observação'), horario: optionalText(item.horario, 'horário') };
+            });
+        },
         async pet(petId, signal) {
             uuid(petId, 'pet');
             const p = object(await get(`/feed-monitor/pet/${petId}`, signal), 'pet no feed');

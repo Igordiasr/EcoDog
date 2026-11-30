@@ -97,6 +97,13 @@ button:disabled { cursor: not-allowed; }
 .design-button { min-height: 44px; border-style: solid; text-decoration: none; }
 .design-button:hover:not(:disabled) { filter: brightness(.96); }
 .monitor-save-saved { background: var(--surface) !important; color: var(--primary-accessible) !important; border: 1px solid var(--brand); opacity: 1; }
+.monitor-observation-history { width: 100%; padding: 16px; border: 1px solid #b7d5c3; border-radius: 12px; background: #eef7f2; color: #182d21; }
+.monitor-observation-history h3 { margin: 0 0 10px; color: var(--brand); font: 16px/22px "Lilita One", sans-serif; }
+.monitor-observation-history p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/21px Roboto, sans-serif; }
+.monitor-observation-history ul { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.monitor-observation-history li { padding: 12px; border: 1px solid #d3e6d9; border-radius: 10px; background: var(--surface); }
+.monitor-observation-history time { display: block; margin-top: 6px; color: #496455; font: 12px/18px Roboto, sans-serif; }
+.monitor-observation-history button { margin-top: 8px; padding: 8px 12px; border: 1px solid var(--brand); border-radius: 8px; color: var(--brand); background: var(--surface); }
 .design-page [data-design-name="Painel"]:has(.pet-activity-blocked), .design-page [data-design-name="Check de entrada e saída"]:has(.pet-activity-blocked) { overflow: visible; }
 .pet-activity-blocked { position: relative; display: block; width: 100%; }
 .pet-activity-blocked > button { width: 100%; opacity: .55; cursor: not-allowed; }

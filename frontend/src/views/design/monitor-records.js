@@ -38,7 +38,7 @@ export function integratedMonitorDesign(root, feed) {
         if (/^Foto (de |do pet)/.test(node.name || '')) {
             return petPhotoDesign(node, data?.pet.fotoUrl, data?.pet.nome);
         }
-        if (['Alimentação', 'Atividades', 'Medicações'].includes(node.name)) {
+        if (['Alimentação', 'Atividades', 'Medicações'].includes(node.name) && nodes(node).some(isMonitorRecord)) {
             const template = nodes(node).find(isMonitorRecord);
             const kind = node.name === 'Medicações' ? 'medication' : node.name === 'Alimentação' ? 'meal' : 'activity';
             const records = !data ? [] : kind === 'medication' ? data.medication : data.activities.filter(a => meal(a) === (kind === 'meal'));
@@ -51,7 +51,10 @@ export function integratedMonitorDesign(root, feed) {
             // Keep input controls visible even when the backend has no scheduled records.
             return { ...node, children: [...(node.children || []).filter(c => typeof c === 'string' || !isMonitorRecord(c)), ...(records.length && template ? records.map(r => cloneRecord(template, r, kind)) : unavailable)] };
         }
-        if (node.name === 'Observações gerais') return { ...node, monitorRecord: { kind: 'observation', unavailable: !!feed.blockedReason }, children: node.children?.map(visit) };
+        if (node.name === 'Observações gerais') return { ...node, monitorRecord: { kind: 'observation', unavailable: !!feed.blockedReason }, children: node.children?.flatMap(child => {
+            const result = visit(child);
+            return typeof child !== 'string' && child.name === 'Campo de observações' ? [result, { tag: 'section', id: 'monitor-observation-history', name: 'Observações registradas', className: 'monitor-observation-history', monitorObservationHistory: true }] : [result];
+        }) };
         if (!nodes(node).length && content(node).includes('Mariana Souza')) return { ...node, children: [content(node).startsWith('Responsável:') ? 'Responsável: monitor autenticado' : 'Preencha os cuidados e as observações do pet durante o dia.'] };
         if (!nodes(node).length && /Medicação 1 e Medicação 2/.test(content(node))) return { ...node, children: [data?.medication.map(m => m.nomeMedicacao).join(', ') || 'Nenhuma medicação vinculada para hoje.'] };
         const replacements = { Nome: data?.pet.nome || 'Pet', Raça: data?.pet.raca || '', Tutora: data ? `Tutor(a): ${data.pet.nomeTutor || ''}` : '', Orientação: data?.pet.observacao || '', Medicações: data?.medication.map(m => m.nomeMedicacao).join(', ') || 'Nenhuma medicação disponível.', Data: `Hoje • ${new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}` };

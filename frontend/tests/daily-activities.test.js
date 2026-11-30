@@ -1,5 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { activityDuration } from '../src/views/design/daily-activities';
+import { activityDuration, dailyActivitiesDesign } from '../src/views/design/daily-activities';
+import design from '../src/views/design/TL12.json';
+import { content } from '../src/views/design/types';
+
+function find(node, name) {
+    if (typeof node === 'string') return;
+    if (node.name === name) return node;
+    return node.children?.map(child => find(child, name)).find(Boolean);
+}
+
+for (const layout of ['desktop', 'mobile']) {
+    it(`não exibe o ID do pet nos cartões de atividades em ${layout}`, () => {
+        const pet = { idPet: '550e8400-e29b-41d4-a716-446655440000', nome: 'Mel', idParticipacaoDoPet: 12, idAgendamento: 3 };
+        const activity = { idAtividadeDoDia: 1, nome: 'Passeio', situacao: 'PENDENTE', grupos: [{ grupo: 1, petsDoGrupo: [pet] }] };
+        const result = dailyActivitiesDesign(find(design[layout], 'Atividades'), { activities: [activity], activeId: 1 });
+        expect(content(result)).toContain('Mel');
+        expect(content(result)).not.toContain(pet.idPet);
+        expect(find(result, 'Card de pet').dailyPet).toEqual(pet);
+        expect(find(result, 'Dados do pet').children.some(child => child.name === 'Descrição')).toBe(false);
+    });
+}
 
 describe('duração por grupo da atividade', () => {
     it('divide a duração total pela quantidade de grupos', () => {

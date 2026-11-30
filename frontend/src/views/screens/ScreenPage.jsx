@@ -36,11 +36,13 @@ import { managementCalendarDesign } from '../design/management-calendar';
 import { ManagementCalendarDialogs } from '../components/ManagementCalendar';
 import { checkInFeedDesign, diaryActionsDesign } from '../design/presentation-adjustments';
 import { presenceDesign, removeExpectedTime } from '../design/presence';
-import { monitorUnavailableReason } from '../design/monitor-availability';
+import { monitorUnavailableReason, petActivityUnavailableReason } from '../design/monitor-availability';
 import { usePresence } from '../../viewmodels/use-presence';
 import { useDailyActivities } from '../../viewmodels/use-daily-activities';
 import { UserManagement } from '../components/UserManagement';
 import { dailyActivitiesDesign } from '../design/daily-activities';
+import { monitorPreviewWithoutPetIds } from '../design/monitor-preview';
+import { petPhotoDesign } from '../design/pet-photo';
 import { findDesignNode } from '../design/structure-booking';
 import { usePetHealthCatalog } from '../../models/pet-health-catalog';
 import { PetCatalogDialog } from '../components/PetCatalogDialog';
@@ -463,6 +465,10 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
         }
     };
     const action = (label, node, ancestors) => {
+        if (id === 'TL11' && ['Atividades', 'Feed do Monitor', 'Diário do Pet'].includes(label)) {
+            const panel = ancestors.findLast(parent => parent.name === 'Painel' && findDesignNode(parent, 'Identificação do auluno'));
+            if (panel && petActivityUnavailableReason(panel, !preview)) return;
+        }
         if (label === 'WhatsApp indisponível') { setMessage('Atendimento pelo WhatsApp indisponível: aguardando configuração do número oficial.'); return; }
         if (id === 'TL12' && !preview) {
             if (label === 'CONCLUÍDOS') {
@@ -501,7 +507,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
             const text = identity ? content(identity).trim() : '';
             const petName = text.split(/\s+Pet\s+\d/)[0].trim();
             const pet = panel?.presencePet;
-            navigate(preview ? '/prototipo/TL10' : pet ? `/monitor/feed?pet=${pet.idPet}` : '/monitor/feed', { state: { monitorContext: { petName: pet?.nomePet || petName, idPet: pet?.idPet, idAgendamento: pet?.idAgendamento, illustrative: !pet } } });
+            navigate(preview ? '/prototipo/TL10' : '/monitor/feed', { state: { monitorContext: { petName: pet?.nomePet || petName, idPet: pet?.idPet, idAgendamento: pet?.idAgendamento, illustrative: !pet } } });
             return;
         }
         if (id === 'TL14' && label === 'Adicionar atividade') {
@@ -557,6 +563,11 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
             }
             void monitorFeed.save(record.monitorRecord, values).then(saved => {
                 if (!saved) return;
+                if (record.monitorRecord.kind === 'observation') {
+                    setFields(current => { const next = { ...current }; delete next[`monitor.${key}.observacoes`]; return next; });
+                    setMessage('Registro salvo no sistema.');
+                    return;
+                }
                 monitorSavedRef.current = { ...monitorSavedRef.current, [key]: saved };
                 setMonitorSaved(monitorSavedRef.current);
                 setMessage('Registro salvo no sistema.');
@@ -894,6 +905,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
         }
     };
     const enhance = (node, inDashboardForm = false) => {
+        if (preview && ['TL10', 'TL11', 'TL12'].includes(id)) node = monitorPreviewWithoutPetIds(node);
         if (id === 'TL17' && !preview && !dialog) {
             if (node.name === 'Tabela de planos') return { ...node, name: 'Serviços administrativos integrados', children: [] };
             if (['Ao9hK', 'zzn30'].includes(node.id)) return { ...node, className: 'hidden', children: [] };
@@ -938,7 +950,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
                     if (typeof entry === 'string') return entry;
                     const copy = { ...entry, id: `${entry.id || 'booking-pet'}-${pet.idPet}` };
                     const selected = pets.includes(String(pet.idPet));
-                    if (entry.name === 'Foto do pet') return { ...copy, className: entry.className.replace(/bg-\[url\([^]*?\)\]/g, '') + ' bg-[var(--background)]', children: [] };
+                    if (entry.name === 'Foto do pet') return petPhotoDesign(copy, pet.fotoUrl, pet.nome);
                     if (entry.name === 'Nome' || entry.name === 'Nome do pet' || ['Thor', 'Mel', 'Luke'].includes(content(entry).trim())) return { ...copy, children: [pet.nome] };
                     if (entry.name === 'Seleção individual' || entry.name === 'Texto' && content(entry).trim() === 'Selecionado') return { ...copy, children: [selected ? 'Selecionado' : 'Não selecionado'] };
                     if (entry.name === 'Rótulo' && /Thor|Mel|Luke/.test(content(entry))) return { ...copy, children: [`${selected ? '✓' : '○'} ${pet.nome}`] };
@@ -1041,7 +1053,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
         }
         return { ...node, children };
     };
-    const context = { screen: id, mobile, userRole: !preview ? { tutor: 'Tutor', monitor: 'Monitor', admin: 'Administrador' }[session?.profile] : undefined, userName: session?.token && !preview ? currentUser?.token === session.token ? currentUser.name : 'Minha conta' : undefined, bookingIntegrated: ['TL03', 'TL09'].includes(id) && !preview, bookingPetList, monitorSaved, modal: false, fields: dialog ? dialogFields : fields, setField: (key, value) => {
+    const context = { screen: id, mobile, menuOpen: menu, userRole: !preview ? { tutor: 'Tutor', monitor: 'Monitor', admin: 'Administrador' }[session?.profile] : undefined, userName: session?.token && !preview ? currentUser?.token === session.token ? currentUser.name : 'Minha conta' : undefined, bookingIntegrated: ['TL03', 'TL09'].includes(id) && !preview, bookingPetList, monitorSaved, modal: false, fields: dialog ? dialogFields : fields, setField: (key, value) => {
             if (id === 'TL10' && key.startsWith('monitor.') && monitorSavedRef.current[key.split('.')[1]])
                 return;
             (dialog ? setDialogFields : setFields)(f => ({ ...f, [key]: value }));
@@ -1075,7 +1087,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
     <a className="skip-link" href="#main-content">Ir para o conteúdo</a>
     <main id="main-content" tabIndex={-1} className={`design-page ${mobile ? 'design-mobile' : 'design-desktop'}${['TL01', 'TL08', 'TL09'].includes(id) ? ' institutional-page' : ''}${id === 'TL07' ? ' diary-page' : ''}${id === 'TL06' ? ' pet-registration-page' : ''}${id === 'TL10' ? ' monitor-feed-page' : ''}${id === 'TL13' ? ' dashboard-page' : ''}${id === 'TL14' ? ' management-calendar-page' : ''}`} aria-label={info.name}>
       {id === 'TL15' && !preview && <UserManagement session={session} onMenu={() => setMenu(true)} />}
-       {screen && <DesignContext.Provider value={{ ...context, session, pageFeedback, addHealthRecord: (kind, values) => { const recordId = petRecordSequence.current++; setPetRecords(records => ({ ...records, [kind]: [...records[kind], recordId] })); setFields(fields => ({ ...fields, ...Object.fromEntries(Object.entries(values).map(([key, value]) => [`${kind}.${recordId}.${key}`, value])) })); }, presenceIntegrated: id === 'TL11' && !preview, dailyActivities: id === 'TL12' && !preview ? dailyActivities : undefined, busy: context.busy || presence.saving || dailyActivities.saving }}>
+       {screen && <DesignContext.Provider value={{ ...context, session, pageFeedback, monitorObservations: monitorFeed.observations, retryMonitorObservations: monitorFeed.retryObservations, addHealthRecord: (kind, values) => { const recordId = petRecordSequence.current++; setPetRecords(records => ({ ...records, [kind]: [...records[kind], recordId] })); setFields(fields => ({ ...fields, ...Object.fromEntries(Object.entries(values).map(([key, value]) => [`${kind}.${recordId}.${key}`, value])) })); }, presenceIntegrated: id === 'TL11' && !preview, dailyActivities: id === 'TL12' && !preview ? dailyActivities : undefined, busy: context.busy || presence.saving || dailyActivities.saving }}>
         <form ref={formRef} onSubmit={e => e.preventDefault()} aria-label={info.name}>
           <DesignRenderer node={enhance(id === 'TL10' && !preview ? integratedMonitorDesign(screen, monitorFeed) : id === 'TL07' && !preview ? integratedPetDiaryDesign(screen, petDiary, diaryDay) : screen)} root/>
         </form>
@@ -1107,7 +1119,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
     {id === 'TL12' && !preview && dailyActivities.detailsPet && <Modal title={`Detalhes de ${dailyActivities.detailsPet.nome}`} onClose={dailyActivities.closePet}>
       <div className="dialog-content"><h2>{dailyActivities.detailsPet.nome}</h2>
         {dailyActivities.detailsError ? <p role="alert">{dailyActivities.detailsError}</p> : !dailyActivities.details ? <p role="status">Carregando detalhes…</p> : <>
-          <p>Pet {dailyActivities.detailsPet.idPet} • {dailyActivities.details.raca || 'Raça não informada'}</p>
+          <p>{dailyActivities.details.raca || 'Raça não informada'}</p>
           <p>Tutor: {dailyActivities.details.nomeTutor || 'não informado'}</p>
           <p>Observações: {dailyActivities.details.observacao || 'não informadas'}</p>
         </>}

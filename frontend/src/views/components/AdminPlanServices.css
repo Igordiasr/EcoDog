@@ -14,6 +14,20 @@
 .admin-services-message { padding: 20px 0; }
 .admin-services-message button { min-height: 44px; margin-top: 12px; padding: 8px 14px; border: 1px solid #247346; border-radius: 8px; color: #1f653d; background: #fff; }
 .admin-services-count { margin-top: 16px; font-size: 14px; }
+.admin-services-tools .management-button { white-space: nowrap; }
+.admin-services-feedback { margin: 0 0 16px; color: #1f653d; }
+.admin-services-error { color: #a32929; }
+.plan-edit { min-height: 44px; padding: 8px 14px; border: 1px solid #247346; border-radius: 8px; background: #fff; color: #1f653d; font-weight: 700; }
+.plan-switch { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; cursor: pointer; }
+.plan-switch input { position: absolute; opacity: 0; }
+.plan-switch-track { width: 42px; height: 24px; border-radius: 20px; background: #8d9c94; transition: background .15s; }
+.plan-switch-track::after { content: ''; display: block; width: 18px; height: 18px; margin: 3px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.plan-switch input:checked + .plan-switch-track { background: #247346; }
+.plan-switch input:checked + .plan-switch-track::after { transform: translateX(18px); }
+.plan-switch input:focus-visible + .plan-switch-track { outline: 3px solid #dfa92d; outline-offset: 2px; }
+.plan-switch input:disabled + .plan-switch-track { opacity: .6; }
+.plan-form .management-field { display: flex; flex-direction: column; gap: 6px; }
+.plan-form .design-input { width: 100%; min-height: 44px; }
 @media (max-width: 767px) {
   .admin-services { padding: 16px; }
   .admin-services-tools { flex-direction: column; align-items: stretch; }

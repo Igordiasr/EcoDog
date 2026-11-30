@@ -32,6 +32,7 @@ import { InstitutionalLinks } from './InstitutionalLinks';
 import { currentBookingMonthOffset } from '../design/calendar';
 import { PetHealthSection } from './PetHealthSection';
 import { PetPhoto } from './PetPhoto';
+import { petPhotoDesign } from '../design/pet-photo';
 import { AdminPlanServices } from './AdminPlanServices';
 import { BlockedPetActivityButton } from './BlockedPetActivityButton';
 import { petActivityUnavailableReason } from '../design/monitor-availability';
@@ -170,7 +171,7 @@ export function DesignRenderer({ node, ancestors = [], root = false, inert = fal
         if (name === 'Management student') {
             const row = calendar.data?.students?.find(row => row.id === node.id && row.date === calendar.selectedDate);
             const photo = findDesignNode(node, 'Foto a preencher');
-            return row ? <ManagementStudent row={row} photo={photo && <DesignRenderer node={photo} inert/>} saving={calendar.saving} onRemove={canCancelStudentBooking(row) ? () => calendar.cancelBooking(row.id) : undefined}/> : null;
+            return row ? <ManagementStudent row={row} photo={photo && <DesignRenderer node={petPhotoDesign(photo, row.fotoUrl, row.name)} inert/>} saving={calendar.saving} onRemove={canCancelStudentBooking(row) ? () => calendar.cancelBooking(row.id) : undefined}/> : null;
         }
     }
     if (ctx.screen === 'TL13' && ctx.dashboard) {

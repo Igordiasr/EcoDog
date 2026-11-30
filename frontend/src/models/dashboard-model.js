@@ -20,7 +20,7 @@ export function recentPeriods(count, now) {
 export const moneyBRL = (cents) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100);
 export function parseMoney(value) {
     const raw = value.trim().replace(/^R\$\s*/, '').trim();
-    if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(raw) && !/^\d+\.\d{2}$/.test(raw))
+    if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(raw) && !/^\d+\.\d{1,2}$/.test(raw))
         return null;
     const normalized = raw.includes(',') || /\.\d{3}(?:\.|$)/.test(raw) ? raw.replaceAll('.', '').replace(',', '.') : raw;
     const cents = Math.round(Number(normalized) * 100);

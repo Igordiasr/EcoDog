@@ -313,7 +313,9 @@ Usar `true` para reativar. DELETE atual chama `deleteById`, não equivale a desa
 
 **Exclusão nas rotas por perfil — `DELETE /monitores/{id}` / `DELETE /administradores/{id}`:** envia somente `id` no caminho, **sem corpo** (não enviar `{"deletado":true}`). Retorna, por sugestão, 204 **sem corpo**; 409 se houver vínculo impeditivo. É uma operação distinta da situação reversível; disponibilidade a confirmar.
 
-### TL16 — Clientes e vínculos de planos | Pendente
+### TL16 — Clientes e vínculos de planos | Integrado
+
+**Atualização:** a tela administrativa usa os endpoints documentados em `/gerenciamento-clientes`: consulta paginada e pesquisa por pet/tutor, tutores, pets e serviços disponíveis, criação de vínculo, edição do valor e alteração da situação. As gravações recarregam a lista. A consulta retorna apenas contratos ativos e vigentes; após mudar a situação, o contrato pode deixar de aparecer, sem opção de reativação por esta lista. O servidor gera agendamentos ao vincular. As propostas históricas abaixo não são usadas pelo frontend.
 
 **Já tem:** entidades de contrato e contratação pelo agendamento do tutor. Essa contratação não recebe preço negociado, fim manual ou diárias arbitrárias.
 
@@ -352,7 +354,7 @@ POST envia o JSON abaixo sem ID no caminho; PUT envia também `idContrato` no ca
 
 Validar propriedade do pet, períodos, preço, conflitos e efeitos em saldo/agendamentos. `quantidadeDiarias` não existe em `ContratosEntity`; `ativo`/`periodo` são propostas, não valores garantidos pelo modelo atual.
 
-### TL17 — Planos: criação, edição, situação e exclusão | Consulta parcial
+### TL17 — Planos: criação, edição e situação | Integrado
 
 **Já tem:** consulta de serviços por `/dashboard/servicos` e ativos por `/calendario/servicos?categoria=CRECHE`.
 
@@ -365,7 +367,7 @@ Nenhuma dessas consultas retorna `idPlano` ou `quantidadeDiarias` como no contra
 
 **Consulta conectada:** a tela administrativa usa `GET /dashboard/servicos` com o token da sessão e exibe os serviços retornados, inclusive modalidades diferentes de `PLANO`, com busca local, carregamento, lista vazia e nova tentativa. Exibe frequência como recebida, sem convertê-la em diárias. Dados de exemplo não aparecem no fluxo autenticado. A integração depende da disponibilidade e autorização do backend em execução.
 
-**Falta:** CRUD de planos/serviços e conexão das ações da tela. Criar, editar, alterar situação e excluir continuam indisponíveis: as rotas abaixo são sugestões, não contratos existentes.
+**Integração atual:** a tela cria planos por `POST /servicos`, edita por `PUT /servicos/{id}` e altera a situação de planos e serviços de Hotel e Day Use por `PATCH /servicos/{id}/status`, com autenticação administrativa. O formulário envia `nome`, `categoria`, `modalidade: "PLANO"`, `frequencia` (dias por semana) e `valor`; na criação também envia `status: true`. O PATCH envia `{ "status": false }` ou `{ "status": true }`. A exclusão não está disponível. As propostas abaixo são históricas e não são usadas pela tela.
 
 **Envio sugerido — `POST /planos` / `PUT /planos/{idPlano}`:**
 

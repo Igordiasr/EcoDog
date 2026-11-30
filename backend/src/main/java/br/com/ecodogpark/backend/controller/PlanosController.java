@@ -15,6 +15,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -54,6 +55,7 @@ public class PlanosController {
             @ApiResponse(responseCode = "201", description = "Registro criado"),
             @ApiResponse(responseCode = "400", description = "Dados inválidos", content = @Content)
     })
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     @PostMapping
     public ResponseEntity<PlanoResponse> criar(@Valid @RequestBody CriarPlanoRequest request) {
         PlanoResponse criado = service.criar(request);
@@ -66,6 +68,7 @@ public class PlanosController {
             @ApiResponse(responseCode = "400", description = "Dados inválidos", content = @Content),
             @ApiResponse(responseCode = "404", description = "Serviço ou plano não encontrado", content = @Content)
     })
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     @PutMapping("/{id}")
     public PlanoResponse atualizar(
                                    @Parameter(description = "Identificador do serviço ou plano", example = "1")
@@ -80,6 +83,7 @@ public class PlanosController {
             @ApiResponse(responseCode = "400", description = "Status inválido ou ausente", content = @Content),
             @ApiResponse(responseCode = "404", description = "Serviço ou plano não encontrado", content = @Content)
     })
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
     @PatchMapping("/{id}/status")
     public PlanoResponse atualizarStatus(
                                          @Parameter(description = "Identificador do serviço ou plano", example = "1")

@@ -30,6 +30,8 @@ public record NovoPetResponse(
         @Schema(description = "Indica se o pet possui convênio veterinário", example = "true")
         Boolean convenio,
         @Schema(description = "Identificador do tutor", example = "68736f5d-7587-51fc-9101-46a148dc4852")
-        UUID idTutor
+        UUID idTutor,
+
+        String fotoUrl
 ) {
 }

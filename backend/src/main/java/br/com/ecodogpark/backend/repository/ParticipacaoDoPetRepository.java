@@ -54,7 +54,8 @@ public interface ParticipacaoDoPetRepository extends JpaRepository<ParticipacaoD
                 pp.idParticipacaoDoPet,
                 p.idPet,
                 p.nome,
-                pp.grupo
+                pp.grupo,
+                p.fotoUrl
             )
             FROM
                 ParticipacaoDoPetEntity pp

@@ -19,5 +19,7 @@ public record AlunoAgendadoResponse(
         @Schema(description = "Nome do tutor")
         String tutor,
         @Schema(description = "Situação atual do registro")
-        String situacao
+        String situacao,
+        @Schema(description = "URL da foto do pet")
+        String fotoUrl
 ) {}

@@ -31,6 +31,7 @@ public class PetMapper {
         pet.setVeterinario(petRequest.veterinario());
         pet.setTelefoneVeterinario(petRequest.telefoneVeterinario());
         pet.setConvenio(petRequest.convenio());
+        pet.setFotoUrl(petRequest.fotoUrl());
         return pet;
     }
 
@@ -47,7 +48,8 @@ public class PetMapper {
                 pet.getVeterinario(),
                 pet.getTelefoneVeterinario(),
                 pet.getConvenio(),
-                pet.getFkUsuario().getIdUsuario()
+                pet.getFkUsuario().getIdUsuario(),
+                pet.getFotoUrl()
         );
     }
 
@@ -58,7 +60,8 @@ public class PetMapper {
                 pet.getRaca(),
                 pet.getSexo(),
                 pet.getCastrado(),
-                pet.getDataNascimento()
+                pet.getDataNascimento(),
+                pet.getFotoUrl()
         );
     }
 
@@ -110,6 +113,7 @@ public class PetMapper {
                 pet.telefoneVeterinario(),
                 pet.convenio(),
                 pet.idTutor(),
+                pet.fotoUrl(),
                 medicacoes,
                 vacinas,
                 alergias

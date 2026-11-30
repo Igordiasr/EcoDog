@@ -6,10 +6,11 @@ import { lookupAddress } from '../../models/address';
 import { Menu } from '../components/Menu';
 import { screens } from './catalog';
 import { StandaloneEcoMigo } from '../components/StandaloneEcoMigo';
+import { applyInputMask, inputMasks } from '../../models/input-masks';
 
 export function RegistrationPage({ api }) {
     const [fields, setFields] = useState({}), [step, setStep] = useState(0), [busy, setBusy] = useState(false), [error, setError] = useState('');
-    const inFlight = useRef(false), navigate = useNavigate(), heading = useRef(null);
+    const inFlight = useRef(false), navigate = useNavigate(), heading = useRef(null), previousStep = useRef(step);
     const [menuOpen, setMenuOpen] = useState(false);
     const [addressStatus, setAddressStatus] = useState('');
     const cep = (fields.cep || '').replace(/\D/g, '');
@@ -29,7 +30,7 @@ export function RegistrationPage({ api }) {
         }, 300);
         return () => { clearTimeout(timer); controller.abort(); };
     }, [cep, step]);
-    useEffect(() => { heading.current?.focus(); }, [step]);
+    useEffect(() => { if (previousStep.current !== step) heading.current?.focus(); previousStep.current = step; }, [step]);
     const submit = async event => {
         event.preventDefault();
         if (inFlight.current) return;
@@ -45,9 +46,10 @@ export function RegistrationPage({ api }) {
         finally { inFlight.current = false; setBusy(false); }
     };
     return <div className="registration-page">
+        <a className="skip-link" href="#main-content">Ir para o conteúdo</a>
         <header className="registration-header"><button type="button" aria-label="Abrir menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}><img src="/design-assets/1c5a79b14e9a0b05.svg" alt=""/></button><Link className="registration-brand" to="/">EcoDog Park</Link></header>
         {menuOpen && <Menu current="TL04" profile="public" go={id => navigate(screens.find(screen => screen.id === id).path)} close={() => setMenuOpen(false)}/>}
-        <main className="registration-content"><div className="registration-card">
+        <main id="main-content" tabIndex={-1} className="registration-content"><div className="registration-card">
         <div className="registration-photo" role="img" aria-label="Aumigo EcoDog Park"/>
         <section className="account-page registration-form"><div className="registration-title"><span className="registration-eyebrow">SUA CONTA</span><h1 ref={heading} tabIndex={-1}>Cadastro</h1><p>Preencha os dados abaixo para criar sua conta.</p></div>
         <div className="registration-progress"><p role="status">Etapa {step + 1} de 2 • {step === 0 ? 'Dados pessoais e acesso' : 'Endereço'}</p><div className="registration-progress-bars" aria-hidden="true"><span className="active"/><span className={step === 1 ? 'active' : ''}/></div></div>
@@ -56,8 +58,8 @@ export function RegistrationPage({ api }) {
                 ['nome', 'Nome', 'text', 'Seu nome', 'given-name'], ['sobrenome', 'Sobrenome', 'text', 'Seu sobrenome', 'family-name'], ['e-mail', 'E-mail', 'email', 'seuemail@exemplo.com', 'email'], ['telefone', 'Telefone com DDD', 'tel', '(11) 91234-5678', 'tel'], ['cpf', 'CPF', 'text', '000.000.000-00', 'off'], ['senha', 'Senha', 'password', 'No mínimo 6 caracteres', 'new-password'], ['confirmacao-de-senha', 'Confirmação de senha', 'password', 'Repita sua senha', 'new-password'],
             ] : [
                 ['cep', 'CEP', 'text', '00000-000', 'postal-code'], ['rua', 'Rua / Logradouro', 'text', 'Nome da sua rua', 'address-line1'], ['numero', 'Número', 'text', '123 ou S/N', 'off'], ['complemento', 'Complemento (opcional)', 'text', 'Apartamento, bloco, casa etc.', 'address-line2'], ['bairro', 'Bairro', 'text', 'Seu bairro', 'address-level3'], ['cidade', 'Cidade', 'text', 'Sua cidade', 'address-level2'],
-            ]).map(([key, label, type, placeholder, autoComplete]) => <label key={key}>{label}<input className="design-input" name={key} type={type} placeholder={placeholder} autoComplete={autoComplete} required={key !== 'complemento'} maxLength={key === 'numero' ? 10 : key === 'cep' ? 9 : undefined} inputMode={['cep', 'cpf'].includes(key) ? 'numeric' : undefined} value={fields[key] || ''} onChange={event => {
-                const value = key === 'cep' ? event.target.value.replace(/\D/g, '').slice(0, 8).replace(/^(\d{5})(\d)/, '$1-$2') : event.target.value;
+            ]).map(([key, label, type, placeholder, autoComplete]) => <label key={key}>{label}<input className="design-input" name={key} type={type} placeholder={placeholder} autoComplete={autoComplete} required={key !== 'complemento'} maxLength={key === 'numero' ? 10 : undefined} inputMode={['cep', 'cpf', 'telefone'].includes(key) ? 'numeric' : undefined} value={fields[key] || ''} onChange={event => {
+                const value = inputMasks[key] ? applyInputMask(event, inputMasks[key], fields[key]) : event.target.value;
                 setFields(values => ({ ...values, [key]: value }));
             }}/></label>)}</fieldset>
             {step === 1 && addressStatus && <p role="status">{addressStatus}</p>}
@@ -83,9 +85,10 @@ export function ForgotPasswordPage({ api }) {
         } finally { inFlight.current = false; setBusy(false); }
     };
     return <div className="forgot-password-page">
+        <a className="skip-link" href="#main-content">Ir para o conteúdo</a>
         <header className="registration-header"><button type="button" aria-label="Abrir menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}><img src="/design-assets/1c5a79b14e9a0b05.svg" alt=""/></button><Link className="registration-brand" to="/">EcoDog Park</Link></header>
         {menuOpen && <Menu current="TL02" profile="public" go={id => navigate(screens.find(screen => screen.id === id).path)} close={() => setMenuOpen(false)}/>}
-        <main className="forgot-password-content"><div className="forgot-password-card">
+        <main id="main-content" tabIndex={-1} className="forgot-password-content"><div className="forgot-password-card">
             <section className="account-page forgot-password-form" aria-labelledby="forgot-password-title">
                 <div className="forgot-password-intro"><span>RECUPERE SEU ACESSO</span><h1 id="forgot-password-title">Esqueci minha senha</h1><p>Tudo bem, aumigo! Informe o e-mail da sua conta para recuperar seu acesso.</p></div>
                 <form onSubmit={submit}>
@@ -122,9 +125,10 @@ export function ResetPasswordPage({ api }) {
         finally { inFlight.current = false; setBusy(false); }
     };
     return <div className="forgot-password-page">
+        <a className="skip-link" href="#main-content">Ir para o conteúdo</a>
         <header className="registration-header"><button type="button" aria-label="Abrir menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}><img src="/design-assets/1c5a79b14e9a0b05.svg" alt=""/></button><Link className="registration-brand" to="/">EcoDog Park</Link></header>
         {menuOpen && <Menu current="TL02" profile="public" go={id => navigate(screens.find(screen => screen.id === id).path)} close={() => setMenuOpen(false)}/>}
-        <main className="forgot-password-content"><div className="forgot-password-card">
+        <main id="main-content" tabIndex={-1} className="forgot-password-content"><div className="forgot-password-card">
             <section className="account-page forgot-password-form" aria-labelledby="reset-password-title">
                 <div className="forgot-password-intro"><span>RECUPERE SEU ACESSO</span><h1 id="reset-password-title">Crie sua nova senha</h1><p>Quase lá, aumigo! Escolha uma nova senha e confirme abaixo para voltar a acessar sua conta.</p></div>
                 {success ? <p role="status">Senha redefinida com sucesso. Você já pode entrar com sua nova senha.</p> : <form onSubmit={submit}>
@@ -203,8 +207,8 @@ export function MyProfile({ session, onLogout, onClose, onSessionExpired }) {
         catch { setLogoutError('Não foi possível sair da conta. Tente novamente.'); }
         finally { setBusy(false); }
     };
-    const field = (key, label, options = {}) => <label className={`profile-field profile-field-${key}`}>{label}<input className="design-input" name={key} type={options.type || 'text'} maxLength={options.maxLength} required={key !== 'complemento'} inputMode={key === 'cep' ? 'numeric' : undefined} autoComplete={options.autoComplete} value={fields[key] || ''} onChange={event => {
-        const value = key === 'cep' ? event.target.value.replace(/\D/g, '').slice(0, 8).replace(/^(\d{5})(\d)/, '$1-$2') : event.target.value;
+    const field = (key, label, options = {}) => <label className={`profile-field profile-field-${key}`}>{label}<input className="design-input" name={key} type={options.type || 'text'} maxLength={inputMasks[key] ? undefined : options.maxLength} required={key !== 'complemento'} inputMode={inputMasks[key] ? 'numeric' : undefined} autoComplete={options.autoComplete} value={inputMasks[key] ? inputMasks[key](fields[key] || '') : fields[key] || ''} onChange={event => {
+        const value = inputMasks[key] ? applyInputMask(event, inputMasks[key], fields[key]) : event.target.value;
         if (key === 'cep') setCepChanged(true);
         setFields(values => ({ ...values, [key]: value }));
     }}/></label>;

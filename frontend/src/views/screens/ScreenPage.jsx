@@ -1073,7 +1073,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
     </>;
     return <>
     <a className="skip-link" href="#main-content">Ir para o conteúdo</a>
-    <main id="main-content" className={`design-page ${mobile ? 'design-mobile' : 'design-desktop'}${['TL01', 'TL08', 'TL09'].includes(id) ? ' institutional-page' : ''}${id === 'TL07' ? ' diary-page' : ''}${id === 'TL06' ? ' pet-registration-page' : ''}${id === 'TL10' ? ' monitor-feed-page' : ''}${id === 'TL13' ? ' dashboard-page' : ''}${id === 'TL14' ? ' management-calendar-page' : ''}`} aria-label={info.name}>
+    <main id="main-content" tabIndex={-1} className={`design-page ${mobile ? 'design-mobile' : 'design-desktop'}${['TL01', 'TL08', 'TL09'].includes(id) ? ' institutional-page' : ''}${id === 'TL07' ? ' diary-page' : ''}${id === 'TL06' ? ' pet-registration-page' : ''}${id === 'TL10' ? ' monitor-feed-page' : ''}${id === 'TL13' ? ' dashboard-page' : ''}${id === 'TL14' ? ' management-calendar-page' : ''}`} aria-label={info.name}>
       {id === 'TL15' && !preview && <UserManagement session={session} onMenu={() => setMenu(true)} />}
        {screen && <DesignContext.Provider value={{ ...context, session, pageFeedback, addHealthRecord: (kind, values) => { const recordId = petRecordSequence.current++; setPetRecords(records => ({ ...records, [kind]: [...records[kind], recordId] })); setFields(fields => ({ ...fields, ...Object.fromEntries(Object.entries(values).map(([key, value]) => [`${kind}.${recordId}.${key}`, value])) })); }, presenceIntegrated: id === 'TL11' && !preview, dailyActivities: id === 'TL12' && !preview ? dailyActivities : undefined, busy: context.busy || presence.saving || dailyActivities.saving }}>
         <form ref={formRef} onSubmit={e => e.preventDefault()} aria-label={info.name}>
@@ -1082,7 +1082,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
       </DesignContext.Provider>}
       {menu && <Menu current={id} profile={info.profile || 'public'} go={go} close={closeMenu}/>}
     </main>
-    <input ref={fileRef} type="file" className="sr-only" tabIndex={-1} aria-label="Foto do pet" accept="image/*" onChange={e => {
+    <input ref={fileRef} type="file" className="sr-only" tabIndex={-1} aria-hidden="true" accept="image/*" onChange={e => {
             const file = e.target.files?.[0];
             if (file) {
                 if (id === 'TL06') {

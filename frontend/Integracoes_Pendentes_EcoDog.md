@@ -313,7 +313,9 @@ Usar `true` para reativar. DELETE atual chama `deleteById`, não equivale a desa
 
 **Exclusão nas rotas por perfil — `DELETE /monitores/{id}` / `DELETE /administradores/{id}`:** envia somente `id` no caminho, **sem corpo** (não enviar `{"deletado":true}`). Retorna, por sugestão, 204 **sem corpo**; 409 se houver vínculo impeditivo. É uma operação distinta da situação reversível; disponibilidade a confirmar.
 
-### TL16 — Clientes e vínculos de planos | Pendente
+### TL16 — Clientes e vínculos de planos | Integrado
+
+**Atualização:** a tela administrativa usa os endpoints documentados em `/gerenciamento-clientes`: consulta paginada e pesquisa por pet/tutor, tutores, pets e serviços disponíveis, criação de vínculo, edição do valor e alteração da situação. As gravações recarregam a lista. A consulta retorna apenas contratos ativos e vigentes; após mudar a situação, o contrato pode deixar de aparecer, sem opção de reativação por esta lista. O servidor gera agendamentos ao vincular. As propostas históricas abaixo não são usadas pelo frontend.
 
 **Já tem:** entidades de contrato e contratação pelo agendamento do tutor. Essa contratação não recebe preço negociado, fim manual ou diárias arbitrárias.
 

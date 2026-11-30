@@ -28,7 +28,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
         await expect(page.getByRole('button', { name: 'Criar plano', exact: true })).toBeVisible();
         await expect(list.getByRole('button', { name: 'Editar plano Creche mensal' })).toBeVisible();
         await expect(list.getByRole('switch', { name: 'Ativar plano Creche mensal' })).toBeChecked();
-        await expect(list.getByRole('button', { name: 'Editar plano Hotel por dia' })).toHaveCount(0);
+        await expect(list.getByRole('button', { name: 'Editar serviço Hotel por dia' })).toBeVisible();
         await expect(page.getByText('8 diárias')).toHaveCount(0);
         expect(authorization).toMatch(/^Bearer /);
         await list.getByRole('searchbox', { name: 'Buscar serviços' }).fill('creche');
@@ -116,6 +116,77 @@ test('altera a situação de serviços de hotel e day use', async ({ page }) => 
         { id: '/servicos/4/status', method: 'PATCH', body: { status: false } },
         { id: '/servicos/4/status', method: 'PATCH', body: { status: true } },
     ]);
+});
+
+for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    test(`edita somente nome e valor de hotel e day use em ${viewport.width}px`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        let records = [
+            { idServico: 3, nome: 'Hotel por dia', categoria: 'HOTEL', modalidade: 'DIARIA', frequencia: '1', valor: 100, status: true },
+            { idServico: 4, nome: 'Day use avulso', categoria: 'DAYUSE', modalidade: 'AVULSA', frequencia: '2', valor: 80, status: false },
+        ];
+        const writes = [];
+        await page.route('**/dashboard/servicos', route => route.fulfill({ json: records, headers: { 'access-control-allow-origin': '*' } }));
+        await page.route('**/servicos/*', route => {
+            const request = route.request();
+            const id = Number(new URL(request.url()).pathname.split('/').pop());
+            const body = request.postDataJSON();
+            writes.push({ id, method: request.method(), body });
+            records = records.map(item => item.idServico === id ? { ...item, ...body } : item);
+            return route.fulfill({ json: {}, headers: { 'access-control-allow-origin': '*' } });
+        });
+        await page.goto('/admin/planos');
+        for (const [name, updated, value] of [['Hotel por dia', 'Hotel atualizado', '120'], ['Day use avulso', 'Day use atualizado', '95']]) {
+            await page.getByRole('button', { name: `Editar serviço ${name}` }).click();
+            const dialog = page.getByRole('dialog', { name: 'Editar serviço' });
+            await expect(dialog.getByLabel('Categoria')).toHaveCount(0);
+            await expect(dialog.getByLabel('Frequência (dias por semana)')).toHaveCount(0);
+            await dialog.getByLabel('Nome do plano').fill(updated);
+            await dialog.getByLabel('Valor (R$)').fill(value);
+            await dialog.getByRole('button', { name: 'Salvar serviço' }).click();
+            await expect(page.getByText(updated)).toBeVisible();
+        }
+        expect(writes).toEqual([
+            { id: 3, method: 'PUT', body: { nome: 'Hotel atualizado', categoria: 'HOTEL', modalidade: 'DIARIA', frequencia: '1', valor: 120 } },
+            { id: 4, method: 'PUT', body: { nome: 'Day use atualizado', categoria: 'DAYUSE', modalidade: 'AVULSA', frequencia: '2', valor: 95 } },
+        ]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    });
+}
+
+test('prioriza hotel e serviços sem frequência e exibe a modalidade como alternativa', async ({ page }) => {
+    const catalog = [
+        { idServico: 1, nome: 'Creche', categoria: 'CRECHE', modalidade: 'PLANO', frequencia: '2', valor: 500, status: true },
+        { idServico: 2, nome: 'Day use', categoria: 'DAYUSE', modalidade: 'AVULSA', frequencia: ' ', valor: 80, status: true },
+        { idServico: 3, nome: 'Hotel', categoria: 'HOTEL', modalidade: 'DIARIA', frequencia: null, valor: 100, status: true },
+        { idServico: 4, nome: 'Outro', categoria: 'CRECHE', modalidade: null, frequencia: null, valor: 100, status: true },
+    ];
+    await page.route('**/dashboard/servicos', route => route.fulfill({ json: catalog, headers: { 'access-control-allow-origin': '*' } }));
+    await page.goto('/admin/planos');
+    const rows = page.getByRole('region', { name: 'Serviços cadastrados' }).locator('tbody tr');
+    await expect(rows).toHaveCount(4);
+    await expect(rows.nth(0).locator('[data-label="Nome"]')).toHaveText('Hotel');
+    await expect(rows.nth(1).locator('[data-label="Nome"]')).toHaveText('Day use');
+    await expect(rows.nth(2).locator('[data-label="Nome"]')).toHaveText('Outro');
+    await expect(rows.nth(3).locator('[data-label="Nome"]')).toHaveText('Creche');
+    await expect(rows.nth(0).locator('[data-label="Frequência"]')).toHaveText('DIARIA');
+    await expect(rows.nth(1).locator('[data-label="Frequência"]')).toHaveText('AVULSA');
+    await expect(rows.nth(2).locator('[data-label="Frequência"]')).toHaveText('Não informado');
+    await expect(rows.nth(3).locator('[data-label="Frequência"]')).toHaveText('2');
+});
+
+test('não inventa frequência quando o backend não a fornece', async ({ page }) => {
+    let writes = 0;
+    await page.route('**/dashboard/servicos', route => route.fulfill({ json: services, headers: { 'access-control-allow-origin': '*' } }));
+    await page.route('**/servicos/3', route => { writes++; return route.fulfill({ json: {}, headers: { 'access-control-allow-origin': '*' } }); });
+    await page.goto('/admin/planos');
+    await page.getByRole('button', { name: 'Editar serviço Hotel por dia' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Editar serviço' });
+    await dialog.getByLabel('Nome do plano').fill('Hotel atualizado');
+    await dialog.getByRole('button', { name: 'Salvar serviço' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('o sistema exige modalidade e frequência válidas');
+    await expect(dialog.getByLabel('Nome do plano')).toHaveValue('Hotel atualizado');
+    expect(writes).toBe(0);
 });
 
 test('exibe erro de gravação e preserva o formulário no celular', async ({ page }) => {

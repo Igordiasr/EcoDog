@@ -1066,7 +1066,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
         }, tutorPets: id === 'TL05' ? tutorPets : undefined, petHealthCatalog: id === 'TL06' ? petHealthCatalog : undefined, managementCalendar: id === 'TL14' ? managementCalendar : undefined, dashboard: id === 'TL13' ? dashboard : undefined, activityIndex, petRecords, petErrors, removePetRecord, petAllergies: allergies, setPetAllergies: setAllergies, action, day, selectedDates: bookingDates, crecheWeekdays, cart, removeDate: (date) => { if (service !== 'Creche')
             setSelectedDates(dates => dates.filter(selected => selected !== date)); }, service, pets, busy: busy || monitorFeed.saving || id === 'TL10' && !preview && (monitorFeed.loading || !monitorFeed.data) || id === 'TL13' && dashboard.saving || id === 'TL14' && managementCalendar.saving, search: fields.pesquisa || '', monthOffset };
     const screen = ['TL15', 'TL16'].includes(id) && !preview ? null : design && (mobile ? design.steps[step] || design.mobile : design.desktop);
-    const clientHeader = id === 'TL16' && !preview && design && findDesignNode(mobile ? design.mobile : design.desktop, 'Cabeçalho');
+    const managementHeader = ['TL15', 'TL16'].includes(id) && !preview && design && findDesignNode(mobile ? design.mobile : design.desktop, 'Cabeçalho');
     const modalScreen = dialogDesign && (mobile ? dialogDesign.steps[dialogStep] || dialogDesign.mobile : dialogDesign.desktop);
     const info = screens.find(s => s.id === id);
     const pageNotices = [];
@@ -1088,8 +1088,8 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
     return <>
     <a className="skip-link" href="#main-content">Ir para o conteúdo</a>
     <main id="main-content" tabIndex={-1} className={`design-page ${mobile ? 'design-mobile' : 'design-desktop'}${['TL01', 'TL08', 'TL09'].includes(id) ? ' institutional-page' : ''}${id === 'TL07' ? ' diary-page' : ''}${id === 'TL06' ? ' pet-registration-page' : ''}${id === 'TL10' ? ' monitor-feed-page' : ''}${id === 'TL13' ? ' dashboard-page' : ''}${id === 'TL14' ? ' management-calendar-page' : ''}`} aria-label={info.name}>
-      {id === 'TL15' && !preview && <UserManagement session={session} onMenu={() => setMenu(true)} />}
-      {id === 'TL16' && !preview && <ClientManagement key={session?.token} session={session} header={clientHeader && <DesignContext.Provider value={{ ...context, session }}><DesignRenderer node={clientHeader}/></DesignContext.Provider>} />}
+      {id === 'TL15' && !preview && <UserManagement session={session} header={managementHeader && <DesignContext.Provider value={{ ...context, session }}><DesignRenderer node={managementHeader}/></DesignContext.Provider>} />}
+      {id === 'TL16' && !preview && <ClientManagement key={session?.token} session={session} header={managementHeader && <DesignContext.Provider value={{ ...context, session }}><DesignRenderer node={managementHeader}/></DesignContext.Provider>} />}
        {screen && <DesignContext.Provider value={{ ...context, session, pageFeedback, monitorObservations: monitorFeed.observations, retryMonitorObservations: monitorFeed.retryObservations, addHealthRecord: (kind, values) => { const recordId = petRecordSequence.current++; setPetRecords(records => ({ ...records, [kind]: [...records[kind], recordId] })); setFields(fields => ({ ...fields, ...Object.fromEntries(Object.entries(values).map(([key, value]) => [`${kind}.${recordId}.${key}`, value])) })); }, presenceIntegrated: id === 'TL11' && !preview, dailyActivities: id === 'TL12' && !preview ? dailyActivities : undefined, busy: context.busy || presence.saving || dailyActivities.saving }}>
         <form ref={formRef} onSubmit={e => e.preventDefault()} aria-label={info.name}>
           <DesignRenderer node={enhance(id === 'TL10' && !preview ? integratedMonitorDesign(screen, monitorFeed) : id === 'TL07' && !preview ? integratedPetDiaryDesign(screen, petDiary, diaryDay) : screen)} root/>

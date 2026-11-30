@@ -15,6 +15,16 @@ test.beforeEach(async ({ page }) => {
     });
 });
 
+test('vincula erro de quantidade ao campo no calendário', async ({ page }) => {
+    await page.goto('/admin/calendario');
+    await page.getByRole('button', { name: 'Todos os dias do mês' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Todos os dias do mês' });
+    await dialog.getByRole('button', { name: 'Aplicar ao mês' }).click();
+    const quantity = dialog.getByLabel('Quantidade');
+    await expect(quantity).toHaveAttribute('aria-invalid', 'true');
+    await expect(quantity).toHaveAccessibleDescription(/quantidade inteira/i);
+});
+
 for (const [device, width, height] of [['desktop', 1440, 900], ['mobile', 390, 844]]) {
     test(`exibe cartões de aulunos no ${device}`, async ({ page }) => {
         await page.setViewportSize({ width, height });

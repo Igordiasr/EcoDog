@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createClientManagementApi } from '../../api/client-management-api';
 import { Modal } from './Modal';
+import { MoneyInput } from './MoneyInput';
+import { parseMoney } from '../../models/dashboard-model';
 import './UserManagement.css';
 import './ClientManagement.css';
 
 const days = { SEGUNDA: 'Segunda', TERCA: 'Terça', QUARTA: 'Quarta', QUINTA: 'Quinta', SEXTA: 'Sexta' };
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const date = value => value ? value.split('-').reverse().join('/') : 'Não informado';
-const positive = value => value !== '' && Number.isFinite(Number(value)) && Number(value) > 0;
+const positive = value => { const cents = parseMoney(value); return cents !== null && cents > 0; };
 const errorText = error => [error.message, ...Object.values(error.fields || {})].join(' ');
 
 function LinkForm({ api, busy, error, onCancel, onSave }) {
@@ -44,7 +46,7 @@ function LinkForm({ api, busy, error, onCancel, onSave }) {
             setValidation('Selecione a quantidade de dias correspondente à frequência do serviço.'); return;
         }
         setValidation('');
-        onSave({ idTutor: draft.idTutor, idPet: draft.idPet, idServico: Number(draft.idServico), valor: Number(draft.valor), dataInicio: draft.dataInicio, dataFim: draft.dataFim || null, diasSemana: plan.categoria === 'CRECHE' ? draft.diasSemana : [] });
+        onSave({ idTutor: draft.idTutor, idPet: draft.idPet, idServico: Number(draft.idServico), valor: parseMoney(draft.valor) / 100, dataInicio: draft.dataInicio, dataFim: draft.dataFim || null, diasSemana: plan.categoria === 'CRECHE' ? draft.diasSemana : [] });
     };
     return <form className="user-form client-form" onSubmit={submit}>
         <h2>Vincular serviço</h2><p>O vínculo gera agendamentos e pode gerar movimentações financeiras.</p>
@@ -55,7 +57,7 @@ function LinkForm({ api, busy, error, onCancel, onSave }) {
             {draft.idTutor && !pets.loading && !pets.error && !pets.items.length && <p>Nenhum pet disponível para este tutor.</p>}
             <label>Serviço<select required disabled={busy} value={draft.idServico} onChange={e => { const selected = options.plans.find(p => String(p.idServico) === e.target.value); setDraft(d => ({ ...d, idServico: e.target.value, valor: selected?.valor == null ? '' : String(selected.valor), diasSemana: [] })); }}><option value="">Selecione o serviço</option>{options.plans.map(p => <option key={p.idServico} value={p.idServico}>{p.nome} — {p.categoria}{p.frequencia ? ` (${p.frequencia})` : ''}</option>)}</select></label>
             {!options.tutors.length && <p>Nenhum tutor disponível.</p>}{!options.plans.length && <p>Nenhum serviço disponível.</p>}
-            <label>Valor acordado (R$)<input type="number" min="0.01" step="0.01" required disabled={busy} value={draft.valor} onChange={e => setDraft(d => ({ ...d, valor: e.target.value }))}/></label>
+            <label>Valor acordado (R$)<MoneyInput required maxLength={24} disabled={busy} value={draft.valor} onChange={valor => setDraft(d => ({ ...d, valor }))}/></label>
             <label>Data de início<input type="date" required disabled={busy} value={draft.dataInicio} onChange={e => setDraft(d => ({ ...d, dataInicio: e.target.value }))}/></label>
             <label>Data de fim {plan?.categoria === 'CRECHE' && '(opcional)'}<input type="date" required={!!plan && plan.categoria !== 'CRECHE'} min={draft.dataInicio || undefined} disabled={busy} value={draft.dataFim} onChange={e => setDraft(d => ({ ...d, dataFim: e.target.value }))}/></label>
             {plan?.categoria === 'CRECHE' && <fieldset disabled={busy}><legend>Dias da semana (frequência: {plan.frequencia || 'não informada'})</legend><div className="client-days">{Object.entries(days).map(([key, label]) => <label key={key}><input type="checkbox" checked={draft.diasSemana.includes(key)} onChange={e => setDraft(d => ({ ...d, diasSemana: e.target.checked ? [...d.diasSemana, key] : d.diasSemana.filter(day => day !== key) }))}/>{label}</label>)}</div></fieldset>}
@@ -142,7 +144,7 @@ export function ClientManagement({ session, header }) {
             </section>
         </div><div className="client-signature">Carinho em cada auventura.</div><footer className="user-management-footer"><span>EcoDog Park</span><span>Carinho em cada auventura.</span></footer>
         {dialog && <Modal title={dialog.type === 'link' ? 'Vincular serviço' : dialog.type === 'value' ? 'Editar valor do contrato' : 'Alterar situação do contrato'} onClose={close}>
-            {dialog.type === 'link' ? <LinkForm api={api} busy={busy} error={error} onCancel={close} onSave={body => void perform(() => api.link(body), 'Serviço vinculado com sucesso.')} /> : <form className="user-form client-form" onSubmit={e => { e.preventDefault(); if (dialog.type === 'value' && !positive(dialog.value)) { setError('Informe um valor positivo.'); return; } void perform(() => dialog.type === 'value' ? api.updateValue(dialog.contract.idContrato, Number(dialog.value)) : api.updateStatus(dialog.contract.idContrato, dialog.status), dialog.type === 'value' ? 'Valor atualizado com sucesso.' : 'Situação atualizada com sucesso.'); }}><h2>{dialog.type === 'value' ? 'Editar valor' : 'Alterar situação'}</h2><p>Contrato de {dialog.pet.nomePet} · {dialog.contract.servico}</p>{dialog.type === 'value' ? <label>Valor (R$)<input type="number" required min="0.01" step="0.01" disabled={busy} value={dialog.value} onChange={e => setDialog(d => ({ ...d, value: e.target.value }))}/></label> : <><label>Situação<select disabled={busy} value={dialog.status} onChange={e => setDialog(d => ({ ...d, status: e.target.value }))}>{['ATIVO', 'PENDENTE', 'CANCELADO', 'ENCERRADO'].map(status => <option key={status}>{status}</option>)}</select></label><p>A lista apresenta apenas contratos ativos e vigentes. Ao alterar a situação, o contrato pode deixar de aparecer aqui.</p></>}{error && <p className="user-error" role="alert">{error}</p>}<div className="user-form-actions"><button type="button" disabled={busy} onClick={close}>Cancelar</button><button type="submit" className="user-primary-button" disabled={busy}>{busy ? 'Salvando…' : 'Confirmar'}</button></div></form>}
+            {dialog.type === 'link' ? <LinkForm api={api} busy={busy} error={error} onCancel={close} onSave={body => void perform(() => api.link(body), 'Serviço vinculado com sucesso.')} /> : <form className="user-form client-form" onSubmit={e => { e.preventDefault(); if (dialog.type === 'value' && !positive(dialog.value)) { setError('Informe um valor positivo.'); return; } void perform(() => dialog.type === 'value' ? api.updateValue(dialog.contract.idContrato, parseMoney(dialog.value) / 100) : api.updateStatus(dialog.contract.idContrato, dialog.status), dialog.type === 'value' ? 'Valor atualizado com sucesso.' : 'Situação atualizada com sucesso.'); }}><h2>{dialog.type === 'value' ? 'Editar valor' : 'Alterar situação'}</h2><p>Contrato de {dialog.pet.nomePet} · {dialog.contract.servico}</p>{dialog.type === 'value' ? <label>Valor (R$)<MoneyInput required maxLength={24} disabled={busy} value={dialog.value} onChange={value => setDialog(d => ({ ...d, value }))}/></label> : <><label>Situação<select disabled={busy} value={dialog.status} onChange={e => setDialog(d => ({ ...d, status: e.target.value }))}>{['ATIVO', 'PENDENTE', 'CANCELADO', 'ENCERRADO'].map(status => <option key={status}>{status}</option>)}</select></label><p>A lista apresenta apenas contratos ativos e vigentes. Ao alterar a situação, o contrato pode deixar de aparecer aqui.</p></>}{error && <p className="user-error" role="alert">{error}</p>}<div className="user-form-actions"><button type="button" disabled={busy} onClick={close}>Cancelar</button><button type="submit" className="user-primary-button" disabled={busy}>{busy ? 'Salvando…' : 'Confirmar'}</button></div></form>}
         </Modal>}
     </div>;
 }

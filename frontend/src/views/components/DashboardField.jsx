@@ -3,6 +3,7 @@ import { content, fieldKey, nodes } from '../design/types';
 import { dashboardServices, moneyBRL, parseMoney, periodLabel, validPeriod } from '../../models/dashboard-model';
 import { selectedGoal, validateDashboardForm } from '../../models/dashboard-validation';
 import { maskPetDate } from '../../models/pet-validation';
+import { applyInputMask } from '../../models/input-masks';
 import { ArrowIcon } from './ArrowIcon';
 function control(node) {
     if (/^Entrada/.test(node.name || ''))
@@ -29,7 +30,7 @@ export function DashboardField({ node, dashboard }) {
                     : key === 'pet' ? dashboard.data?.pets.filter(pet => pet.clientId === dashboard.values.cliente).map(pet => ({ value: pet.id, label: pet.name })) || [] : null;
     const disabled = dashboard.saving || editing && key === 'ano' || options !== null && !options.length || key === 'valor' && editing && !selectedGoal(dashboard.data, dashboard.values);
     const error = dashboard.errors[key] || (touched ? validateDashboardForm(dashboard.mode, dashboard.values, dashboard.data)[key] : '');
-    const props = { id, name: key, value, disabled, required: true, 'aria-label': label, 'aria-invalid': !!error, 'aria-describedby': error ? `${id}-error` : undefined, className: `${input.className} design-input`, onBlur: () => {
+    const props = { id, name: key, value, disabled, required: true, 'aria-label': exactDate ? 'Data de referência da meta' : label, 'aria-invalid': !!error, 'aria-describedby': error ? `${id}-error` : undefined, className: `${input.className} design-input`, onBlur: () => {
             setTouched(true);
             if (key === 'valor') {
                 const cents = parseMoney(value);
@@ -43,27 +44,18 @@ export function DashboardField({ node, dashboard }) {
             : <input {...props} type={exactDate ? 'date' : 'text'} inputMode={key === 'valor' ? 'decimal' : 'numeric'} maxLength={key === 'data' ? 10 : key === 'ano' ? 4 : 32} placeholder={key === 'data' ? 'dd/mm/aaaa' : key === 'valor' ? 'R$ 0,00' : content(input)} onChange={e => {
                     setTouched(true);
                     if (exactDate) { dashboard.change(key, e.target.value); return; }
-                    const value = key === 'data' ? maskPetDate(e.target.value) : key === 'ano' ? e.target.value.replace(/\D/g, '').slice(0, 4) : e.target.value;
+                    const value = key === 'data' ? applyInputMask(e, maskPetDate, dashboard.values[key]) : key === 'ano' ? e.target.value.replace(/\D/g, '').slice(0, 4) : e.target.value;
                     e.target.value = value;
                     dashboard.change(key, value);
-                }} onPaste={e => {
-                    if (key !== 'data')
-                        return;
-                    e.preventDefault();
-                    setTouched(true);
-                    const input = e.currentTarget;
-                    const next = maskPetDate(input.value.slice(0, input.selectionStart || 0) + e.clipboardData.getData('text') + input.value.slice(input.selectionEnd ?? input.value.length));
-                    input.value = next;
-                    dashboard.change(key, next);
                 }}/>}
     {children.filter(child => ['Orientação', 'Descrição'].includes(child.name || '')).map(child => <p key={child.id} className={child.className}>{content(child)}</p>)}
     {error && <p id={`${id}-error`} className="dashboard-field-error" role="status">{error}</p>}
     {goalForm && key === 'servico' && (dashboard.goalLoading || dashboard.goalError) && <p className="dashboard-field-error" role="status">{dashboard.goalLoading ? 'Consultando metas…' : dashboard.goalError}</p>}
-    {goalForm && key === 'mes' && <label className="management-field">Data de referência da meta
-      <input type="date" name="data-referencia" className="design-input" required value={dashboard.values['data-referencia'] || ''} disabled={dashboard.saving} onChange={e => dashboard.change('data-referencia', e.target.value)}/>
-      <span>Informe a data completa usada para cadastrar e consultar a meta.</span>
-      {dashboard.errors['data-referencia'] && <span className="dashboard-field-error" role="status">{dashboard.errors['data-referencia']}</span>}
-    </label>}
+    {goalForm && key === 'mes' && <div className="management-field"><label htmlFor={`${id}-reference`}>Data de referência da meta</label>
+      <input id={`${id}-reference`} type="date" name="data-referencia" className="design-input" required value={dashboard.values['data-referencia'] || ''} disabled={dashboard.saving} aria-invalid={!!dashboard.errors['data-referencia']} aria-describedby={`${id}-reference-help${dashboard.errors['data-referencia'] ? ` ${id}-reference-error` : ''}`} onChange={e => dashboard.change('data-referencia', e.target.value)}/>
+      <span id={`${id}-reference-help`}>Informe a data completa usada para cadastrar e consultar a meta.</span>
+      {dashboard.errors['data-referencia'] && <span id={`${id}-reference-error`} className="dashboard-field-error" role="status">{dashboard.errors['data-referencia']}</span>}
+    </div>}
     {goalForm && key === 'servico' && dashboard.data?.goals.filter(goal => goal.service === dashboard.values.servico).map(goal => <p key={goal.id}>Meta {goal.id}: referência {goal.period.split('-').reverse().join('/')}</p>)}
   </div>;
 }

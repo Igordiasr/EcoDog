@@ -57,7 +57,9 @@ test('cria, edita e altera a situação de planos', async ({ page }) => {
     const create = page.getByRole('dialog', { name: 'Criar plano' });
     await create.getByLabel('Nome do plano').fill('Novo plano');
     await create.getByLabel('Frequência (dias por semana)').fill('3');
-    await create.getByLabel('Valor (R$)').fill('250.50');
+    await create.getByLabel('Valor (R$)').fill('250,50');
+    await create.getByLabel('Valor (R$)').press('Tab');
+    await expect(create.getByLabel('Valor (R$)')).toHaveValue('R$ 250,50');
     await create.getByRole('button', { name: 'Salvar plano' }).click();
     await expect(page.getByText('Plano criado com sucesso.')).toBeVisible();
     await expect(page.getByText('Novo plano')).toBeVisible();

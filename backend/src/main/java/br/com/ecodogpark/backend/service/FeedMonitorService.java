@@ -87,6 +87,15 @@ public class FeedMonitorService {
         return medicacaoDoDiaResponses;
     }
 
+    public List<ObservacaoDoDiaItemResponse> buscarObservacoes(UUID idPet) {
+        LocalDate hoje = LocalDate.now(ZoneId.of("America/Sao_Paulo"));
+        return observacaoDoDiaRepository.buscarPorPetEDataEAgendamento(
+                        idPet, hoje, SituacaoAgendamento.CONFIRMADO)
+                .stream()
+                .map(this::paraObservacaoDoPetResponse)
+                .toList();
+    }
+
     public ObservacaoDoDiaResponse criarObservacao(UUID idPet, ObservacaoDoDiaRequest request) {
         ObservacaoDoDiaEntity observacaoDoDia = new ObservacaoDoDiaEntity();
         preencherObservacao(idPet, observacaoDoDia, request);
@@ -121,26 +130,33 @@ public class FeedMonitorService {
         validarRequestAtividade(request);
 
         atividade.setSituacao(request.situacao());
-        if (request.situacao() == SituacaoAtividade.PARTICIPOU) {
-            atividade.setObservacao("Sem observação");
-            return;
-        }
-        atividade.setObservacao(request.observacao());
+        atividade.setObservacao(normalizarObservacao(request.observacao()));
     }
 
     private void preencherMedicacao(MedicacaoDoDiaEntity medicacao, MedicacaoDoDiaRequest request) {
         validarRequestMedicacao(request);
 
         medicacao.setSituacao(request.situacao());
-        if (request.situacao() == SituacaoMedicacao.TOMOU) {
-            medicacao.setObservacao("Sem observação");
-            return;
+        medicacao.setObservacao(normalizarObservacao(request.observacao()));
+    }
+
+    private String normalizarObservacao(String observacao) {
+        if (observacao == null || observacao.isBlank()) {
+            return "";
         }
-        medicacao.setObservacao(request.observacao());
+        return observacao.trim();
     }
 
     private ObservacaoDoDiaResponse paraDtoObservacao(ObservacaoDoDiaEntity observacao) {
         return new ObservacaoDoDiaResponse(observacao.getDescricao());
+    }
+
+    private ObservacaoDoDiaItemResponse paraObservacaoDoPetResponse(ObservacaoDoDiaEntity observacao) {
+        return new ObservacaoDoDiaItemResponse(
+                observacao.getIdObservacoes(),
+                observacao.getDescricao(),
+                observacao.getHorario()
+        );
     }
 
     private AtividadeDoPetResponse paraDtoAtividade(ParticipacaoDoPetEntity atividade) {
@@ -183,10 +199,6 @@ public class FeedMonitorService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Escolha uma opção válida");
         }
 
-        if (request.situacao() == (SituacaoAtividade.NAO_PARTICIPOU) &&
-                (request.observacao() == null || request.observacao().isBlank())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A observação é obrigatória quando o pet não participa");
-        }
     }
 
     private void validarRequestMedicacao(MedicacaoDoDiaRequest request) {
@@ -194,9 +206,5 @@ public class FeedMonitorService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Escolha uma opção válida");
         }
 
-        if (request.situacao() == SituacaoMedicacao.NAO_TOMOU &&
-                (request.observacao() == null || request.observacao().isBlank())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A observação é obrigatória quando não é aplicado a medicação");
-        }
     }
 }

@@ -6,11 +6,13 @@ import br.com.ecodogpark.backend.enums.CategoriaAtividade;
 import br.com.ecodogpark.backend.exception.CampoInvalidoException;
 import br.com.ecodogpark.backend.exception.PetNaoEncontradoException;
 import br.com.ecodogpark.backend.repository.*;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -18,6 +20,7 @@ import java.util.stream.Collectors;
 
 @Service
 public class DiarioPetService {
+    private static final ZoneId FUSO_HORARIO = ZoneId.of("America/Sao_Paulo");
 
     private final MedicacoesDoPetRepository medicacoesDoPetRepository;
     private final ObservacaoRepository observacaoRepository;
@@ -37,7 +40,7 @@ public class DiarioPetService {
         this.petRepository = petRepository;
     }
 
-    public List<DataAgendadaResponse> obterAgendamentosAnteriores(@RequestParam UUID idPet) {
+    public List<DataAgendadaResponse> obterAgendamentosAnteriores(UUID idPet) {
         if (!petRepository.existsById(idPet)) {
             throw new PetNaoEncontradoException("Pet não encontrado");
         }
@@ -49,18 +52,24 @@ public class DiarioPetService {
         if (Objects.isNull(idPet)) {
             throw new CampoInvalidoException("idPet não pode ser nulo.");
         }
-        if (Objects.isNull(dataReferencia)) {
-            dataReferencia = agendamentoRepository.buscarUltimoAgendamento(idPet);
-        }
-        if (dataReferencia.isAfter(LocalDate.now())) {
-            throw new CampoInvalidoException("A data informada deve ser anterior a data atual.");
-        }
         if (!petRepository.existsById(idPet)) {
             throw new PetNaoEncontradoException("Pet não encontrado");
         }
+        if (Objects.isNull(dataReferencia)) {
+            LocalDate hoje = LocalDate.now(FUSO_HORARIO);
+            dataReferencia = agendamentoRepository.buscarUltimoAgendamento(idPet, hoje);
+            if (dataReferencia == null) {
+                throw new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "O pet não possui agendamentos para consultar o diário."
+                );
+            }
+        }
+        if (dataReferencia.isAfter(LocalDate.now(FUSO_HORARIO))) {
+            throw new CampoInvalidoException("A data informada não pode estar no futuro.");
+        }
 
         List<ParticipacaoDoPetEntity> atividades = participacaoDoPetRepository.buscarPorPetEData(idPet, dataReferencia);
-        System.out.println("atividades: " + atividades);
         List<MedicacaoDoDiaEntity> medicacoes = medicacoesDoPetRepository.buscarPorPetEData(idPet, dataReferencia);
         List<ObservacaoDoDiaEntity> observacoes = observacaoRepository.buscarPorPetEData(idPet, dataReferencia);
 
@@ -77,7 +86,7 @@ public class DiarioPetService {
     private List<AtividadeDiarioPetResponse> mapearAtividades(List<ParticipacaoDoPetEntity> atividades) {
         return atividades.stream()
                 .map(atividade -> {
-                    if (atividade.equals(SituacaoAtividade.PENDENTE)) {
+                    if (atividade.getSituacao() == SituacaoAtividade.PENDENTE) {
                         return null;
                     }
                     return new AtividadeDiarioPetResponse(
@@ -98,7 +107,8 @@ public class DiarioPetService {
         return medicacoes.stream()
                 .map(medicacao -> new MedicacaoDiarioPetResponse(
                         nomeMedicacao(medicacao),
-                        medicacao.getSituacao()))
+                        medicacao.getSituacao(),
+                        medicacao.getObservacao()))
                 .toList();
     }
 

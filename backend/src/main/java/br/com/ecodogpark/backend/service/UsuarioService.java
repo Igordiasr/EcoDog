@@ -71,7 +71,7 @@ public class UsuarioService {
 
         return contratos.stream().map(contrato -> {
             Long idContrato = contrato.getIdContrato();
-            String categoria = contrato.getServicos().getCategoria();
+            String categoria = contrato.getServicos().getCategoria().toString();
             Integer quantidadeDiarias = null;
             List<DiaSemana> diasDaSemana = null;
             if ("HOTEL".equals(categoria) || "DAYUSE".equals(categoria)) {

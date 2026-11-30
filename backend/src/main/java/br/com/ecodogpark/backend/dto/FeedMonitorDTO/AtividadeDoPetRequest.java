@@ -8,7 +8,7 @@ import br.com.ecodogpark.backend.entity.SituacaoAtividade;
 public record AtividadeDoPetRequest(
         @Schema(description = "Situação atual do registro")
         SituacaoAtividade situacao,
-        @Schema(description = "Justificativa obrigatória quando a situação for NAO_PARTICIPOU")
+        @Schema(description = "Observação opcional sobre a participação do pet")
         String observacao
 ) {
 }

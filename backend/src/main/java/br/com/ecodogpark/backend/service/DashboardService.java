@@ -6,6 +6,7 @@ import br.com.ecodogpark.backend.dto.DashboardDTO.response.*;
 import br.com.ecodogpark.backend.entity.MetasEntity;
 import br.com.ecodogpark.backend.entity.MovimentacoesEntity;
 import br.com.ecodogpark.backend.entity.ServicosEntity;
+import br.com.ecodogpark.backend.enums.CategoriaServico;
 import br.com.ecodogpark.backend.mapper.DashboardMapper;
 import br.com.ecodogpark.backend.repository.*;
 import org.springframework.http.HttpStatus;
@@ -28,7 +29,7 @@ public class DashboardService {
     private final MovimentacoesRepository movimentacoesRepository;
     private final MetaRepository metaRepository;
     private final AgendamentoRepository agendamentoRepository;
-    private final ServicoRepository servicoRepository;
+    private final ServicosRepository servicoRepository;
     private final CalendarioRepository calendarioRepository;
 
     public DashboardService(
@@ -36,7 +37,7 @@ public class DashboardService {
             MovimentacoesRepository movimentacoesRepository,
             MetaRepository metaRepository,
             AgendamentoRepository agendamentoRepository,
-            ServicoRepository servicoRepository,
+            ServicosRepository servicoRepository,
             CalendarioRepository calendarioRepository
     ) {
         this.contratoRepository = contratoRepository;
@@ -78,7 +79,8 @@ public class DashboardService {
 
     public List<MetaParaListaResponse> buscarMetas(LocalDate mesReferencia, String servico) {
         LocalDate inicioMes = mesReferencia.withDayOfMonth(1);
-        return metaRepository.buscarMetaPorMesEServico(inicioMes, servico.toUpperCase()).stream().map(DashboardMapper::metaParaMetaParaLista).toList();
+        CategoriaServico servicoEnum = CategoriaServico.valueOf(servico.toUpperCase());
+        return metaRepository.buscarMetaPorMesEServico(inicioMes, servicoEnum).stream().map(DashboardMapper::metaParaMetaParaLista).toList();
     }
 
     public ManipulacaoMetaResponse cadastrarMeta(ManipulacaoMetaRequest novaMeta) {
@@ -110,10 +112,10 @@ public class DashboardService {
     private List<KpiReceitasResponse> montarKPIReceitas(LocalDate hoje) {
         LocalDate inicioMes = hoje.withDayOfMonth(1);
 
-        Map<String, BigDecimal> recebido = DashboardMapper.transformarValorPorServicoEmMap(
+        Map<CategoriaServico, BigDecimal> recebido = DashboardMapper.transformarValorPorServicoEmMap(
                 movimentacoesRepository.buscarTotalRecebidoPorServico(inicioMes, hoje)
         );
-        Map<String, BigDecimal> metas = DashboardMapper.transformarValorPorServicoEmMap(
+        Map<CategoriaServico, BigDecimal> metas = DashboardMapper.transformarValorPorServicoEmMap(
                 metaRepository.buscarMetasPorServico(inicioMes, inicioMes.plusMonths(1))
         );
 
@@ -182,7 +184,7 @@ public class DashboardService {
         Long contratosInativos = contratoRepository.contarContratosInativos();
 
         List<GraficoContratosPorServicoResponse> listaContratosPorServico = new ArrayList<>(contratosAtivos);
-        listaContratosPorServico.add(new GraficoContratosPorServicoResponse("Inativos", contratosInativos));
+        listaContratosPorServico.add(new GraficoContratosPorServicoResponse(CategoriaServico.INATIVOS, contratosInativos));
 
         return listaContratosPorServico;
     }

@@ -137,17 +137,20 @@ public interface AgendamentoRepository extends JpaRepository<AgendamentosEntity,
     List<DataAgendadaResponse> buscarDatasDeAgendamentosAnteriores(@Param("idPet") UUID idPet);
 
     @Query("""
-        SELECT
-            c.data
+        SELECT c.data
         FROM AgendamentosEntity a
         JOIN a.fkCalendario c
         JOIN a.fkPet p
         WHERE p.idPet = :idPet
-        AND c.data <= CURRENT_DATE
-        AND a.situacao IN (SituacaoAgendamento.CONFIRMADO, SituacaoAgendamento.RETIRADO)
-        ORDER BY c.data DESC LIMIT 1
+          AND c.data <= :dataReferencia
+          AND a.situacao IN (SituacaoAgendamento.CONFIRMADO, SituacaoAgendamento.RETIRADO)
+        ORDER BY c.data DESC
+        LIMIT 1
     """)
-    LocalDate buscarUltimoAgendamento(@Param("idPet") UUID idPet);
+    LocalDate buscarUltimoAgendamento(
+            @Param("idPet") UUID idPet,
+            @Param("dataReferencia") LocalDate dataReferencia
+    );
 
     @Query("""
     SELECT COUNT(a)

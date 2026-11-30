@@ -30,8 +30,8 @@ class SwaggerDocumentationTests {
             assertEquals(200, response.statusCode());
             var document = Json.mapper().readTree(response.body());
             var paths = document.path("paths");
-            assertTrue(paths.has("/calendario/planos/agendamentos"));
-            assertTrue(paths.has("/calendario/agendamentos/{idAgendamento}/cancelar"));
+            assertTrue(paths.has("/calendario/agendamentos"));
+            assertTrue(paths.has("/calendario/agendamentos/{idAgendamento}"));
             assertFalse(paths.has("/api/whatsapp/simular"));
             assertFalse(paths.has("/api/whatsapp/enviar"));
             Set<String> methods = Set.of("get", "post", "put", "patch", "delete");
@@ -44,7 +44,7 @@ class SwaggerDocumentationTests {
             }));
             var schemas = document.path("components").path("schemas");
             assertTrue(schemas.has("OrcamentoRequest"));
-            assertTrue(schemas.has("AgendamentoPlanoResponse"));
+            assertTrue(schemas.has("AgendamentoCriadoResponse"));
             schemas.fields().forEachRemaining(schema -> {
                 if (!schema.getKey().endsWith("Request") && !schema.getKey().endsWith("Response")) return;
                 assertFalse(schema.getValue().path("description").asText().isBlank(), schema.getKey());

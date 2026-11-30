@@ -36,11 +36,13 @@ import { managementCalendarDesign } from '../design/management-calendar';
 import { ManagementCalendarDialogs } from '../components/ManagementCalendar';
 import { checkInFeedDesign, diaryActionsDesign } from '../design/presentation-adjustments';
 import { presenceDesign, removeExpectedTime } from '../design/presence';
-import { monitorUnavailableReason } from '../design/monitor-availability';
+import { monitorUnavailableReason, petActivityUnavailableReason } from '../design/monitor-availability';
 import { usePresence } from '../../viewmodels/use-presence';
 import { useDailyActivities } from '../../viewmodels/use-daily-activities';
 import { UserManagement } from '../components/UserManagement';
 import { dailyActivitiesDesign } from '../design/daily-activities';
+import { monitorPreviewWithoutPetIds } from '../design/monitor-preview';
+import { petPhotoDesign } from '../design/pet-photo';
 import { findDesignNode } from '../design/structure-booking';
 import { usePetHealthCatalog } from '../../models/pet-health-catalog';
 import { PetCatalogDialog } from '../components/PetCatalogDialog';
@@ -463,6 +465,10 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
         }
     };
     const action = (label, node, ancestors) => {
+        if (id === 'TL11' && ['Atividades', 'Feed do Monitor', 'Diário do Pet'].includes(label)) {
+            const panel = ancestors.findLast(parent => parent.name === 'Painel' && findDesignNode(parent, 'Identificação do auluno'));
+            if (panel && petActivityUnavailableReason(panel, !preview)) return;
+        }
         if (label === 'WhatsApp indisponível') { setMessage('Atendimento pelo WhatsApp indisponível: aguardando configuração do número oficial.'); return; }
         if (id === 'TL12' && !preview) {
             if (label === 'CONCLUÍDOS') {
@@ -501,7 +507,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
             const text = identity ? content(identity).trim() : '';
             const petName = text.split(/\s+Pet\s+\d/)[0].trim();
             const pet = panel?.presencePet;
-            navigate(preview ? '/prototipo/TL10' : pet ? `/monitor/feed?pet=${pet.idPet}` : '/monitor/feed', { state: { monitorContext: { petName: pet?.nomePet || petName, idPet: pet?.idPet, idAgendamento: pet?.idAgendamento, illustrative: !pet } } });
+            navigate(preview ? '/prototipo/TL10' : '/monitor/feed', { state: { monitorContext: { petName: pet?.nomePet || petName, idPet: pet?.idPet, idAgendamento: pet?.idAgendamento, illustrative: !pet } } });
             return;
         }
         if (id === 'TL14' && label === 'Adicionar atividade') {
@@ -894,6 +900,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
         }
     };
     const enhance = (node, inDashboardForm = false) => {
+        if (preview && ['TL10', 'TL11', 'TL12'].includes(id)) node = monitorPreviewWithoutPetIds(node);
         if (id === 'TL17' && !preview && !dialog) {
             if (node.name === 'Tabela de planos') return { ...node, name: 'Serviços administrativos integrados', children: [] };
             if (['Ao9hK', 'zzn30'].includes(node.id)) return { ...node, className: 'hidden', children: [] };
@@ -938,7 +945,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
                     if (typeof entry === 'string') return entry;
                     const copy = { ...entry, id: `${entry.id || 'booking-pet'}-${pet.idPet}` };
                     const selected = pets.includes(String(pet.idPet));
-                    if (entry.name === 'Foto do pet') return { ...copy, className: entry.className.replace(/bg-\[url\([^]*?\)\]/g, '') + ' bg-[var(--background)]', children: [] };
+                    if (entry.name === 'Foto do pet') return petPhotoDesign(copy, pet.fotoUrl, pet.nome);
                     if (entry.name === 'Nome' || entry.name === 'Nome do pet' || ['Thor', 'Mel', 'Luke'].includes(content(entry).trim())) return { ...copy, children: [pet.nome] };
                     if (entry.name === 'Seleção individual' || entry.name === 'Texto' && content(entry).trim() === 'Selecionado') return { ...copy, children: [selected ? 'Selecionado' : 'Não selecionado'] };
                     if (entry.name === 'Rótulo' && /Thor|Mel|Luke/.test(content(entry))) return { ...copy, children: [`${selected ? '✓' : '○'} ${pet.nome}`] };
@@ -1107,7 +1114,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
     {id === 'TL12' && !preview && dailyActivities.detailsPet && <Modal title={`Detalhes de ${dailyActivities.detailsPet.nome}`} onClose={dailyActivities.closePet}>
       <div className="dialog-content"><h2>{dailyActivities.detailsPet.nome}</h2>
         {dailyActivities.detailsError ? <p role="alert">{dailyActivities.detailsError}</p> : !dailyActivities.details ? <p role="status">Carregando detalhes…</p> : <>
-          <p>Pet {dailyActivities.detailsPet.idPet} • {dailyActivities.details.raca || 'Raça não informada'}</p>
+          <p>{dailyActivities.details.raca || 'Raça não informada'}</p>
           <p>Tutor: {dailyActivities.details.nomeTutor || 'não informado'}</p>
           <p>Observações: {dailyActivities.details.observacao || 'não informadas'}</p>
         </>}

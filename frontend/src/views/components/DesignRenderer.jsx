@@ -33,6 +33,8 @@ import { currentBookingMonthOffset } from '../design/calendar';
 import { PetHealthSection } from './PetHealthSection';
 import { PetPhoto } from './PetPhoto';
 import { AdminPlanServices } from './AdminPlanServices';
+import { BlockedPetActivityButton } from './BlockedPetActivityButton';
+import { petActivityUnavailableReason } from '../design/monitor-availability';
 export const DesignContext = createContext(null);
 const labels = new Set(['Entrar', 'Cadastrar', 'INÍCIO', 'SOBRE', 'ESTRUTURA', 'ENTRAR', 'CADASTRE-SE', 'Meus Pets', 'Agendamento', 'Dashboard geral', 'Calendário', 'Usuários', 'Clientes', 'Planos', 'Adicionar Pet', 'Agendar', 'Salvar', 'Salvar alterações', 'Cancelar', 'Voltar', 'Editar', 'Excluir', 'Ver diário', 'Criar usuário', 'Criar Plano', 'Vincular Plano', 'Criar meta', 'Editar meta', 'Adicionar receita', 'Registrar pagamento', 'Adicionar', 'Adicionar foto', 'Adicionar alergia', 'Registrar entrada', 'Registrar saída', 'Entrada registrada', 'Saída registrada', 'Atividades', 'Detalhes', 'Ver detalhes', 'Concluído', 'CONCLUÍDOS', 'Desativar', 'Ativar', 'Alterar', 'Adicionar atividade', 'Continuar', 'Avançar', 'Anterior', 'Próximo', 'Enviar', 'Entendi', 'Fechar', 'Voltar para Meus Pets', 'Salvar meta', 'Selecionar meta', '←', '→', '×']);
 const stripPosition = (c) => c.replace(/(?:^|\s)(?:absolute|left-\S+|top-\S+)/g, ' ').trim();
@@ -360,8 +362,15 @@ export function DesignRenderer({ node, ancestors = [], root = false, inert = fal
         return <button {...props} type="button" className={`${className} design-button`} aria-label={pet} aria-pressed={selected} onClick={() => ctx.action(`Pet ${pet}`, node, ancestors)}>{selected ? '×' : '○'}</button>;
     }
     const canAct = !inert && !isLeaf(node) && (labels.has(label) || ['CADASTRAR', 'Quero agendar', 'Agendar visita', 'Saiba mais', 'Como funciona'].includes(label)) && childNodes.length <= 3 && !/Coluna|Registro|Data|Resumo|cta-agendar|Ação de observações/.test(name);
-    if (!inert && ctx.screen === 'TL11' && ['Feed do Monitor', 'Diário do Pet'].includes(label) && !isLeaf(node))
-        return <button {...props} type="button" className={`${className} design-button`} onClick={() => ctx.action(label, node, ancestors)}>{renderChildren(true)}</button>;
+    if (!inert && ctx.screen === 'TL11' && ['Feed do Monitor', 'Diário do Pet', 'Atividades'].includes(label) && !isLeaf(node)) {
+        const panel = ancestors.findLast(parent => parent.name === 'Painel' && findDesignNode(parent, 'Identificação do auluno'));
+        if (panel) {
+            const reason = petActivityUnavailableReason(panel, ctx.presenceIntegrated);
+            const buttonProps = { ...props, className: `${className} design-button` };
+            if (reason) return <BlockedPetActivityButton buttonProps={buttonProps} reason={reason}>{renderChildren(true)}</BlockedPetActivityButton>;
+            return <button {...buttonProps} type="button" disabled={ctx.busy} onClick={() => ctx.action(label, node, ancestors)}>{renderChildren(true)}</button>;
+        }
+    }
     const inlineLink = !inert && isLeaf(node) && /Já tem|Não tem login|Clique aqui|Conheça|Saiba mais|NOSSO ESPAÇO|SOBRE NÓS/.test(value);
     if (canAct || inlineLink) {
         const record = ctx.screen === 'TL10' ? ancestors.findLast(isMonitorRecord) : undefined;

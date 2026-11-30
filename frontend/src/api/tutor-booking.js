@@ -12,7 +12,7 @@ export async function bookingPets(baseUrl, session, signal, request) {
     const auth = tutorBookingIdentity(session);
     const data = await requestJson(baseUrl, '/calendario/pets', { query: { idUsuario: auth.id }, headers: { Authorization: `Bearer ${auth.token}` } }, signal, request);
     if (!Array.isArray(data) || data.some(pet => !isUuid(pet.idPet) || typeof pet.nomePet !== 'string')) throw new Error('Lista de pets inválida.');
-    return data.map(pet => ({ idPet: pet.idPet, nome: pet.nomePet }));
+    return data.map(pet => ({ idPet: pet.idPet, nome: pet.nomePet, ...(typeof pet.fotoUrl === 'string' ? { fotoUrl: pet.fotoUrl } : {}) }));
 }
 export function availableBookingDates(rows, petCount, today = new Date()) {
     const currentDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(today);

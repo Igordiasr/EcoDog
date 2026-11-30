@@ -63,7 +63,7 @@ test('consulta e edita meta por data exata', async ({ page }) => {
     await page.getByRole('button', { name: 'Editar meta' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Serviço', { exact: true }).selectOption('2');
-    await dialog.getByLabel('Mês cadastrado', { exact: true }).fill('2026-03-17');
+    await dialog.getByLabel('Data de referência da meta', { exact: true }).fill('2026-03-17');
     await expect(dialog.getByLabel('Valor', { exact: true })).toHaveValue('R$ 125,00');
     await dialog.getByLabel('Valor', { exact: true }).fill('150,00');
     const saved = page.waitForRequest(request => request.url().endsWith('/dashboard/metas/8') && request.method() === 'PUT');

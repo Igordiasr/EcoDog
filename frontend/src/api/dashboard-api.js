@@ -16,6 +16,14 @@ export function createDashboardApi(baseUrl, request, token) {
         async services(signal) {
             return list(await send('/dashboard/servicos', {}, signal), 'serviços').map(raw => { const v = object(raw, 'serviço'); return { ...v, idServico: positiveId(v.idServico, 'serviço') }; });
         },
+        async savePlan(body, id) {
+            if (id !== undefined) positiveId(Number(id), 'serviço');
+            return send(id === undefined ? '/servicos' : `/servicos/${id}`, { method: id === undefined ? 'POST' : 'PUT', body });
+        },
+        async setPlanStatus(id, status) {
+            positiveId(Number(id), 'serviço');
+            return send(`/servicos/${id}/status`, { method: 'PATCH', body: { status } });
+        },
         async pendingMovements(signal) {
             return list(await send('/dashboard/movimentacoes', {}, signal), 'pendências').map(raw => { const m = object(raw, 'pendência'); return { ...m, id: positiveId(m.id, 'movimentação'), idContrato: positiveId(m.idContrato, 'contrato') }; });
         },

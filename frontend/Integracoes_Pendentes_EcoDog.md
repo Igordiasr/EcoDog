@@ -352,7 +352,7 @@ POST envia o JSON abaixo sem ID no caminho; PUT envia também `idContrato` no ca
 
 Validar propriedade do pet, períodos, preço, conflitos e efeitos em saldo/agendamentos. `quantidadeDiarias` não existe em `ContratosEntity`; `ativo`/`periodo` são propostas, não valores garantidos pelo modelo atual.
 
-### TL17 — Planos: criação, edição, situação e exclusão | Consulta parcial
+### TL17 — Planos: criação, edição e situação | Integrado
 
 **Já tem:** consulta de serviços por `/dashboard/servicos` e ativos por `/calendario/servicos?categoria=CRECHE`.
 
@@ -365,7 +365,7 @@ Nenhuma dessas consultas retorna `idPlano` ou `quantidadeDiarias` como no contra
 
 **Consulta conectada:** a tela administrativa usa `GET /dashboard/servicos` com o token da sessão e exibe os serviços retornados, inclusive modalidades diferentes de `PLANO`, com busca local, carregamento, lista vazia e nova tentativa. Exibe frequência como recebida, sem convertê-la em diárias. Dados de exemplo não aparecem no fluxo autenticado. A integração depende da disponibilidade e autorização do backend em execução.
 
-**Falta:** CRUD de planos/serviços e conexão das ações da tela. Criar, editar, alterar situação e excluir continuam indisponíveis: as rotas abaixo são sugestões, não contratos existentes.
+**Integração atual:** a tela cria planos por `POST /servicos`, edita por `PUT /servicos/{id}` e altera a situação de planos e serviços de Hotel e Day Use por `PATCH /servicos/{id}/status`, com autenticação administrativa. O formulário envia `nome`, `categoria`, `modalidade: "PLANO"`, `frequencia` (dias por semana) e `valor`; na criação também envia `status: true`. O PATCH envia `{ "status": false }` ou `{ "status": true }`. A exclusão não está disponível. As propostas abaixo são históricas e não são usadas pela tela.
 
 **Envio sugerido — `POST /planos` / `PUT /planos/{idPlano}`:**
 

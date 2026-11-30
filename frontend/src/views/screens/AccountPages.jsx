@@ -11,24 +11,34 @@ import { applyInputMask, inputMasks } from '../../models/input-masks';
 export function RegistrationPage({ api }) {
     const [fields, setFields] = useState({}), [step, setStep] = useState(0), [busy, setBusy] = useState(false), [error, setError] = useState('');
     const inFlight = useRef(false), navigate = useNavigate(), heading = useRef(null), previousStep = useRef(step);
+    const fieldsRef = useRef(fields), lastLookup = useRef(null);
+    fieldsRef.current = fields;
     const [menuOpen, setMenuOpen] = useState(false);
     const [addressStatus, setAddressStatus] = useState('');
     const cep = (fields.cep || '').replace(/\D/g, '');
     useEffect(() => {
         setAddressStatus('');
-        if (step !== 1 || cep.length !== 8) return;
+        if (step !== 1 || cep.length !== 8 || lastLookup.current === cep) return;
         const controller = new AbortController();
+        let completed = false;
         const timer = setTimeout(() => {
             setAddressStatus('Consultando CEP…');
+            lastLookup.current = cep;
+            const original = fieldsRef.current;
             lookupAddress(cep, controller.signal).then(address => {
                 if (controller.signal.aborted) return;
-                setFields(values => (values.cep || '').replace(/\D/g, '') === cep ? { ...values, ...address } : values);
+                completed = true;
+                setFields(values => {
+                    if ((values.cep || '').replace(/\D/g, '') !== cep) return values;
+                    const changes = Object.fromEntries(Object.entries(address).filter(([key, value]) => value && values[key] === original[key]));
+                    return { ...values, ...changes };
+                });
                 setAddressStatus('Endereço preenchido. Confira os dados e informe o número.');
             }).catch(error => {
-                if (!controller.signal.aborted) setAddressStatus(error.message);
+                if (!controller.signal.aborted) { completed = true; setAddressStatus(error.message); }
             });
         }, 300);
-        return () => { clearTimeout(timer); controller.abort(); };
+        return () => { clearTimeout(timer); if (!completed && lastLookup.current === cep) lastLookup.current = null; controller.abort(); };
     }, [cep, step]);
     useEffect(() => { if (previousStep.current !== step) heading.current?.focus(); previousStep.current = step; }, [step]);
     const submit = async event => {
@@ -55,11 +65,12 @@ export function RegistrationPage({ api }) {
         <div className="registration-progress"><p role="status">Etapa {step + 1} de 2 • {step === 0 ? 'Dados pessoais e acesso' : 'Endereço'}</p><div className="registration-progress-bars" aria-hidden="true"><span className="active"/><span className={step === 1 ? 'active' : ''}/></div></div>
         <form onSubmit={submit}>
             <fieldset disabled={busy} className={step === 1 ? 'address-fields' : ''}><legend className="sr-only">{step === 0 ? 'Dados pessoais e acesso' : 'Endereço'}</legend>{(step === 0 ? [
-                ['nome', 'Nome', 'text', 'Seu nome', 'given-name'], ['sobrenome', 'Sobrenome', 'text', 'Seu sobrenome', 'family-name'], ['e-mail', 'E-mail', 'email', 'seuemail@exemplo.com', 'email'], ['telefone', 'Telefone com DDD', 'tel', '(11) 91234-5678', 'tel'], ['cpf', 'CPF', 'text', '000.000.000-00', 'off'], ['senha', 'Senha', 'password', 'No mínimo 6 caracteres', 'new-password'], ['confirmacao-de-senha', 'Confirmação de senha', 'password', 'Repita sua senha', 'new-password'],
+                ['nome', 'Nome', 'text', 'Seu nome', 'given-name'], ['sobrenome', 'Sobrenome', 'text', 'Seu sobrenome', 'family-name'], ['e-mail', 'E-mail', 'email', 'seuemail@exemplo.com', 'email'], ['telefone', 'Telefone com DDD', 'tel', '(11) 91234-5678', 'tel'], ['cpf', 'CPF', 'text', '000.000.000-00', 'off'], ['senha', 'Senha', 'password', 'No mínimo 8 caracteres', 'new-password'], ['confirmacao-de-senha', 'Confirmação de senha', 'password', 'Repita sua senha', 'new-password'],
             ] : [
                 ['cep', 'CEP', 'text', '00000-000', 'postal-code'], ['rua', 'Rua / Logradouro', 'text', 'Nome da sua rua', 'address-line1'], ['numero', 'Número', 'text', '123 ou S/N', 'off'], ['complemento', 'Complemento (opcional)', 'text', 'Apartamento, bloco, casa etc.', 'address-line2'], ['bairro', 'Bairro', 'text', 'Seu bairro', 'address-level3'], ['cidade', 'Cidade', 'text', 'Sua cidade', 'address-level2'],
-            ]).map(([key, label, type, placeholder, autoComplete]) => <label key={key}>{label}<input className="design-input" name={key} type={type} placeholder={placeholder} autoComplete={autoComplete} required={key !== 'complemento'} maxLength={key === 'numero' ? 10 : undefined} inputMode={['cep', 'cpf', 'telefone'].includes(key) ? 'numeric' : undefined} value={fields[key] || ''} onChange={event => {
+            ]).map(([key, label, type, placeholder, autoComplete]) => <label key={key}>{label}<input className="design-input" name={key} type={type} placeholder={placeholder} autoComplete={autoComplete} required={key !== 'complemento'} maxLength={{ nome: 120, sobrenome: 100, 'e-mail': 150, senha: 100, 'confirmacao-de-senha': 100, rua: 150, numero: 10, complemento: 100, bairro: 100, cidade: 100 }[key]} inputMode={['cep', 'cpf', 'telefone'].includes(key) ? 'numeric' : undefined} value={fields[key] || ''} onChange={event => {
                 const value = inputMasks[key] ? applyInputMask(event, inputMasks[key], fields[key]) : event.target.value;
+                if (key === 'cep' && value.replace(/\D/g, '') !== cep) lastLookup.current = null;
                 setFields(values => ({ ...values, [key]: value }));
             }}/></label>)}</fieldset>
             {step === 1 && addressStatus && <p role="status">{addressStatus}</p>}

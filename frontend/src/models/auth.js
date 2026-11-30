@@ -78,7 +78,7 @@ export function createAuthApi(baseUrl, { storage = globalThis.sessionStorage, re
             return withCookieLock(async () => saveSession(await send('/auth/login', { email, senha })));
         },
         async register(data) {
-            const user = await send('/tutores', data);
+            const user = await send('/auth/cadastrar', data);
             if (!isUuid(user?.id) || typeof user.nome !== 'string' || typeof user.email !== 'string') throw new Error('Resposta de cadastro inesperada.');
             return user;
         },

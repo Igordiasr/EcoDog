@@ -9,6 +9,8 @@ public record MedicacaoDiarioPetResponse(
         @Schema(description = "Nome da medicação")
         String nome,
         @Schema(description = "Situação atual")
-        SituacaoMedicacao status
+        SituacaoMedicacao status,
+        @Schema(description = "Observação registrada pelo monitor sobre a medicação")
+        String observacao
 ) {
 }

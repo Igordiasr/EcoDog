@@ -79,8 +79,8 @@ public interface ContratoRepository extends JpaRepository<ContratosEntity, Long>
 
     @Query(value = """
         SELECT new br.com.ecodogpark.backend.dto.QuantidadeDiariasResponse(
-            c.idContrato AS idContrato,
-            COUNT(DISTINCT a.idAgendamentos) AS quantidade
+            c.idContrato,
+            COUNT(DISTINCT a.idAgendamentos)
         )
         FROM ContratosEntity c
         LEFT JOIN AgendamentosEntity a
@@ -90,7 +90,7 @@ public interface ContratoRepository extends JpaRepository<ContratosEntity, Long>
                 BETWEEN c.dataInicio AND c.dataFim
             AND a.situacao <> br.com.ecodogpark.backend.enums.SituacaoAgendamento.CANCELADO
         WHERE c.idContrato IN (:idsContratos)
-          AND c.servico.categoria IN ('HOTEL', 'DAYUSE')
+          AND c.servico.categoria IN (CategoriaServico.HOTEL, CategoriaServico.DAYUSE)
         GROUP BY c.idContrato
     """)
     List<QuantidadeDiariasResponse> contarDiariasPorContrato(

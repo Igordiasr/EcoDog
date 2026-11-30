@@ -395,7 +395,7 @@ Definir se plano será entidade própria ou representação de `idServico`. “D
 
 | Operação **existente** | O que é enviado | O que é retornado |
 | --- | --- | --- |
-| `GET /dashboard` | Sem parâmetros e sem corpo | 200, objeto com arrays `kpiReceitas`, `agendamentosPorServico`, `graficoReceita`, `graficoNovosServicos`, `graficoContratosPorServico`, `ultimasMovimentacoes` e objeto `planosAtivos:{"planosAtivos":12}` (quantidade consumida pelo indicador de planos ativos) |
+| `GET /dashboard` | Sem parâmetros e sem corpo | 200, objeto com arrays `kpiReceitas`, `agendamentosPorServico`, `graficoReceita`, `graficoNovosServicos`, `graficoContratosPorServico`, `ultimasMovimentacoes`, objeto `planosAtivos:{"planosAtivos":12}` e objeto `petsPrevistosKpi` com os agendamentos e `totalVagasDoDia` (nulo quando não há calendário para o dia) |
 | `GET /dashboard/servicos` | Sem parâmetros e sem corpo | 200, array com `idServico`, `nome`, `categoria`, `modalidade`, `frequencia`, `valor`, `status` |
 | `GET /dashboard/metas` | Query `mesReferencia=2026-11-01`, `servico=CRECHE`; sem corpo | 200, array com `idMeta`, `mesReferencia`, `valor`, `servico` (objeto com os campos da consulta de serviços); `[]` sem metas |
 | `POST /dashboard/metas` / `PUT /dashboard/metas/{id}` | JSON abaixo; no PUT, também `id` no caminho | **201 em ambos**, objeto com `mesReferencia`, `valor`, `servico` (objeto com os campos acima); o DTO de gravação **não retorna `idMeta`** |

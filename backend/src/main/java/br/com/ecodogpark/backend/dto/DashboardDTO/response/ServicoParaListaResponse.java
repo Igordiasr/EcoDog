@@ -1,5 +1,7 @@
 package br.com.ecodogpark.backend.dto.DashboardDTO.response;
 
+import br.com.ecodogpark.backend.enums.CategoriaServico;
+import br.com.ecodogpark.backend.enums.ModalidadeServico;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.math.BigDecimal;
@@ -11,9 +13,9 @@ public record ServicoParaListaResponse(
         @Schema(description = "Nome do serviço")
         String nome,
         @Schema(description = "Categoria")
-        String categoria,
+        CategoriaServico categoria,
         @Schema(description = "Modalidade do serviço")
-        String modalidade,
+        ModalidadeServico modalidade,
         @Schema(description = "Frequência", example = "2x")
         String frequencia,
         @Schema(description = "Valor em reais", example = "1500.00")

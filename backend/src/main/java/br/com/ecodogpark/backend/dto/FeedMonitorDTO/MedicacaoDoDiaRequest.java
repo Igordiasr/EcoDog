@@ -8,7 +8,7 @@ import br.com.ecodogpark.backend.enums.SituacaoMedicacao;
 public record MedicacaoDoDiaRequest(
         @Schema(description = "Situação atual do registro")
         SituacaoMedicacao situacao,
-        @Schema(description = "Justificativa obrigatória quando a situação for NAO_TOMOU")
+        @Schema(description = "Observação opcional sobre a aplicação ou não aplicação da medicação")
         String observacao
 ) {
 }

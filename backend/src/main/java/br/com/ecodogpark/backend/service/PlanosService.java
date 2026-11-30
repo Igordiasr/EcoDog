@@ -5,8 +5,9 @@ import br.com.ecodogpark.backend.dto.PlanoDTO.request.CriarPlanoRequest;
 import br.com.ecodogpark.backend.dto.PlanoDTO.response.PlanoResponse;
 import br.com.ecodogpark.backend.entity.ServicosEntity;
 import br.com.ecodogpark.backend.mapper.PlanoMapper;
-import br.com.ecodogpark.backend.repository.ServicoRepository;
 import java.util.List;
+
+import br.com.ecodogpark.backend.repository.ServicosRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,8 +15,11 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class PlanosService {
-    private final ServicoRepository repository;
-    public PlanosService(ServicoRepository repository) { this.repository = repository; }
+    private final ServicosRepository repository;
+
+    public PlanosService(ServicosRepository repository) {
+        this.repository = repository;
+    }
 
     @Transactional(readOnly = true)
     public List<PlanoResponse> listarTodos(Boolean status) {
@@ -27,7 +31,7 @@ public class PlanosService {
     }
 
     @Transactional(readOnly = true)
-    public PlanoResponse buscarPorId(Long id) {
+    public PlanoResponse buscarPorId(Integer id) {
         return PlanoMapper.paraResponse(buscar(id));
     }
 
@@ -37,7 +41,7 @@ public class PlanosService {
     }
 
     @Transactional
-    public PlanoResponse atualizar(Long id, AtualizarPlanoRequest request) {
+    public PlanoResponse atualizar(Integer id, AtualizarPlanoRequest request) {
         ServicosEntity servico = buscar(id);
         PlanoMapper.atualizarEntity(servico, request);
 
@@ -45,14 +49,14 @@ public class PlanosService {
     }
 
     @Transactional
-    public PlanoResponse atualizarStatus(Long id, Boolean status) {
+    public PlanoResponse atualizarStatus(Integer id, Boolean status) {
         ServicosEntity servico = buscar(id);
         servico.setStatus(status);
 
         return PlanoMapper.paraResponse(repository.save(servico));
     }
 
-    private ServicosEntity buscar(Long id) {
+    private ServicosEntity buscar(Integer id) {
         return repository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Serviço/plano não encontrado"));

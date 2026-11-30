@@ -1,5 +1,7 @@
 package br.com.ecodogpark.backend.dto.GerenciamentoClienteDTO.response;
 
+import br.com.ecodogpark.backend.enums.CategoriaServico;
+import br.com.ecodogpark.backend.enums.ModalidadeServico;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.math.BigDecimal;
@@ -13,13 +15,13 @@ public record ContratoGerenciamentoResponse(
         Long idContrato,
 
         @Schema(description = "Categoria do serviço", example = "HOTEL")
-        String servico,
+        CategoriaServico servico,
 
         @Schema(description = "Valor contratado", example = "350.00")
         BigDecimal valor,
 
         @Schema(description = "Modalidade do serviço", example = "DIARIA")
-        String modalidade,
+        ModalidadeServico modalidade,
 
         @Schema(description = "Frequência do serviço", example = "3")
         String frequencia,

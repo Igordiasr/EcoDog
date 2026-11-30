@@ -4,6 +4,7 @@ import br.com.ecodogpark.backend.dto.DashboardDTO.request.ManipulacaoMetaRequest
 import br.com.ecodogpark.backend.dto.DashboardDTO.response.*;
 import br.com.ecodogpark.backend.entity.MetasEntity;
 import br.com.ecodogpark.backend.entity.ServicosEntity;
+import br.com.ecodogpark.backend.enums.CategoriaServico;
 
 import java.math.BigDecimal;
 import java.time.YearMonth;
@@ -41,7 +42,7 @@ public class DashboardMapper {
         );
     }
 
-    public static Map<String, BigDecimal> transformarValorPorServicoEmMap(List<ValorPorServicoResponse> lista) {
+    public static Map<CategoriaServico, BigDecimal> transformarValorPorServicoEmMap(List<ValorPorServicoResponse> lista) {
         return lista.stream()
                 .collect(Collectors.toMap(ValorPorServicoResponse::categoria, ValorPorServicoResponse::valor));
     }

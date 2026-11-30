@@ -375,7 +375,7 @@ input.design-input, select.design-input, textarea.design-input { display: block;
  .dashboard-finance-field .design-input, .dashboard-finance-field .select-arrow-slot { width: 100%; min-height: 44px; }
  .dashboard-finance-field .design-input { padding: 12px 14px; font: 16px/23px Roboto, sans-serif; }
  .dashboard-finance-field .design-input:disabled { cursor: not-allowed; background-color: #eef7f2; color: #364d40; }
- .dashboard-form .design-input:focus { outline: none; box-shadow: none; }
+ .dashboard-form .design-input:focus:not(:focus-visible) { outline: none; box-shadow: none; }
  .dashboard-form [data-design-name="Dashboard geral"] { background: transparent; border: 0; border-radius: 0; }
  .dashboard-finance-field:has(.design-input:focus-visible) > label { text-decoration: underline; text-underline-offset: 4px; }
  .dashboard-field-error { color: #a73320; font: 14px/20px Roboto, sans-serif; margin: 4px 0 0; }
@@ -383,7 +383,7 @@ input.design-input, select.design-input, textarea.design-input { display: block;
  .monitor-feed-page [data-design-name="Registro e ações"] > * { min-width: 0; }
  .monitor-feed-page [data-design-name="Registro e ações"] > [data-design-name="Botão"] { align-self: end; }
  .monitor-feed-page [data-design-name="Seleção atual"] { width: 100%; min-width: 0; }
- .monitor-feed-page :is(textarea.design-input, input.design-input):focus { outline: none; box-shadow: none; }
+ .monitor-feed-page :is(textarea.design-input, input.design-input):focus:not(:focus-visible) { outline: none; box-shadow: none; }
  .monitor-feed-page .field-container:has(:is(textarea, input):focus-visible) > label { text-decoration: underline; text-underline-offset: 4px; }
  .monitor-feed-page.design-mobile [data-design-name="Registro e ações"] { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
  .monitor-feed-page.design-mobile [data-design-name="Identificação do registro"] { grid-column: 1 / -1; }
@@ -400,7 +400,7 @@ input.design-input, select.design-input, textarea.design-input { display: block;
  .pet-allergy-list { display: flex; flex-wrap: wrap; gap: 12px; }
  .pet-allergy-list li { display: flex; align-items: center; gap: 8px; padding-left: 12px; border-radius: 10px; background: #eef7f2; }
  .pet-allergy-list button { width: 44px; height: 44px; color: var(--brand); }
- .pet-registration-page :is(.design-input, .pet-choice input):focus { outline: none; box-shadow: none; }
+ .pet-registration-page :is(.design-input, .pet-choice input):focus:not(:focus-visible) { outline: none; box-shadow: none; }
  .pet-registration-page .design-input:focus-visible,
  .pet-registration-page .pet-choice:has(input:focus-visible) { background-color: #eef7f2; }
 .service-option { min-height: 44px; border: 2px solid var(--brand); border-radius: 10px; color: var(--primary-accessible); background: var(--surface); font-family: "Lilita One", sans-serif; }

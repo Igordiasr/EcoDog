@@ -11,6 +11,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface MedicacaoDoDiaRepository extends JpaRepository<MedicacaoDoDiaEntity, Long> {
+    boolean existsByFkMedicacaoDoPet_IdMedicacaoDoPet(Long idMedicacaoDoPet);
+
     @Query("""
         SELECT m FROM MedicacaoDoDiaEntity m
           WHERE m.fkAgendamento.fkPet.idPet = :idPet

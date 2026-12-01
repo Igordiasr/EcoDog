@@ -14,6 +14,9 @@ public record PetGerenciamentoResponse(
         @Schema(description = "Nome do pet", example = "Bob")
         String nomePet,
 
+        @Schema(description = "URL da foto do pet")
+        String fotoUrl,
+
         @Schema(description = "Nome completo do tutor", example = "Viviane Silva")
         String tutor,
 

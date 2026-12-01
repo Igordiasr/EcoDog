@@ -3,18 +3,13 @@ package br.com.ecodogpark.backend.mapper;
 import br.com.ecodogpark.backend.dto.GerenciamentoClienteDTO.response.ContratoGerenciamentoResponse;
 import br.com.ecodogpark.backend.dto.GerenciamentoClienteDTO.response.PetGerenciamentoResponse;
 import br.com.ecodogpark.backend.dto.GerenciamentoClienteDTO.response.VincularPetResponse;
-import br.com.ecodogpark.backend.dto.TutorDTO.request.CadastroAlergiaPetRequest;
 import br.com.ecodogpark.backend.dto.TutorDTO.request.CadastroMedicacaoPetRequest;
 import br.com.ecodogpark.backend.dto.TutorDTO.request.CadastroPetRequest;
 import br.com.ecodogpark.backend.dto.TutorDTO.request.CadastroVacinaPetRequest;
 import br.com.ecodogpark.backend.dto.TutorDTO.response.*;
 import br.com.ecodogpark.backend.entity.*;
-import br.com.ecodogpark.backend.repository.MedicacoesDoPetRepository;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-import org.springframework.web.server.ResponseStatusException;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @Component
@@ -195,6 +190,7 @@ public class PetMapper {
         return new PetGerenciamentoResponse(
                 pet.getIdPet(),
                 pet.getNome(),
+                pet.getFotoUrl(),
                 pet.getFkUsuario().getNome() + " " + pet.getFkUsuario().getSobrenome(),
                 contratos.size(),
                 contratos

@@ -1,5 +1,6 @@
 package br.com.ecodogpark.backend.service;
 
+import br.com.ecodogpark.backend.entity.PetsEntity;
 import br.com.ecodogpark.backend.exception.PetNaoEncontradoException;
 import br.com.ecodogpark.backend.repository.PetRepository;
 import org.springframework.http.HttpStatus;
@@ -34,21 +35,29 @@ public class LocalUploadService implements UploadService {
             throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE, "A imagem não pode ultrapassar 5 MB");
         }
 
-        if (!petRepository.existsById(idPet)) {
-            throw new PetNaoEncontradoException("Pet não encontrado");
-        }
-
+        PetsEntity pet = petRepository.findById(idPet)
+                .orElseThrow(() -> new PetNaoEncontradoException("Pet não encontrado"));
 
         String extensao = obterExtensao(arquivo);
 
         try {
             Path diretorioPet = diretorioUpload.resolve(idPet.toString());
+
+            if (!diretorioPet.startsWith(diretorioUpload)) {
+                throw new IllegalArgumentException("Diretório inválido");
+            }
+
             Files.createDirectories(diretorioPet);
 
             Path caminhoArquivo = diretorioPet.resolve("foto" + extensao);
             arquivo.transferTo(caminhoArquivo);
 
-            return "/uploads/pets/" + idPet + "/foto" + extensao;
+            String url = "/uploads/pets/" + idPet + "/foto" + extensao;
+
+            pet.setFotoUrl(url);
+            petRepository.save(pet);
+
+            return url;
 
         } catch (IOException e) {
             throw new RuntimeException("Erro ao salvar foto do pet", e);

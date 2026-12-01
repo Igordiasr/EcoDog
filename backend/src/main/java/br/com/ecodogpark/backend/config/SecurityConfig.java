@@ -61,6 +61,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/whatsapp/webhook").permitAll()
                         .requestMatchers(HttpMethod.GET, "/whatsapp/").permitAll()
                         .requestMatchers(HttpMethod.GET, "/calendario/disponibilidade").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/uploads/pets/**").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(securityFilter, UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(ex -> ex

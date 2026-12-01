@@ -64,7 +64,8 @@ class AtividadesDoDiaServiceTest {
                 idParticipacaoDoPet,
                 idPet,
                 nomeDoPet,
-                grupo
+                grupo,
+                null
         );
     }
 

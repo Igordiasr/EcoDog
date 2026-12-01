@@ -44,7 +44,8 @@ class CheckinCheckoutServiceTest {
                 null,
                 "Coleira e brinquedo",
                 "Premier",
-                "500g"
+                "500g",
+                null
         );
     }
 

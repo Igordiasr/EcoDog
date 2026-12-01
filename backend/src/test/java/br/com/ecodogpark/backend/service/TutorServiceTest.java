@@ -111,6 +111,7 @@ class TutorServiceTest {
                 "Dr. Carlos",
                 "11999999999",
                 true,
+                null,
                 List.of(criarCadastroVacinaPetRequest()),
                 List.of(criarCadastroAlergiaPetRequest()),
                 List.of(criarCadastroMedicacaoPetRequest())

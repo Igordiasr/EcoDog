@@ -3,7 +3,7 @@ import { isUuid, uuid, positiveId } from '../src/models/integration-contracts';
 import { loadTutorPets } from '../src/models/tutor-pets';
 import { registerTutorPet } from '../src/models/pet-registration';
 import { deleteTutorPet } from '../src/api/pets-api';
-import { bookingPets, bookingBudget, saveTutorBooking } from '../src/api/tutor-booking';
+import { bookingPets, bookingBudget, saveTutorBooking, bookingExistingAppointments, selectedPetAppointments } from '../src/api/tutor-booking';
 import { createPresenceApi } from '../src/api/presence-api';
 import { createPetDiaryApi } from '../src/api/pet-diary-api';
 import { createCalendarSource } from '../src/api/calendar-api';
@@ -49,6 +49,48 @@ it('envia UUIDs intactos no orçamento e no agendamento, mantendo serviço numé
     await saveTutorBooking(base, session, service, [petId], ['2026-12-01'], request);
     for (const [, options] of request.mock.calls.slice(1)) expect(JSON.parse(options.body)).toEqual({ idServico: 2, idsPet: [petId], datasUtilizacao: ['2026-12-01'] });
     await expect(saveTutorBooking(base, session, service, [1], ['2026-12-01'], request)).rejects.toThrow();
+});
+it('consulta e agrupa apenas datas reais dos pets selecionados em todos os serviços', async () => {
+    const otherPet = '550e8400-e29b-41d4-a716-446655440002';
+    const rows = [
+        { idPet: petId, nomePet: 'Mel', servico: 'CRECHE', quantidadeDias: 1, diasDaSemana: ['SEGUNDA'], diasAgendados: ['2026-12-01'] },
+        { idPet: petId, nomePet: 'Mel', servico: 'HOTEL', quantidadeDias: 1, diasDaSemana: null, diasAgendados: ['2026-12-02'] },
+        { idPet: otherPet, nomePet: 'Thor', servico: 'DAYUSE', quantidadeDias: 1, diasDaSemana: null, diasAgendados: ['2026-12-02'] },
+    ];
+    const request = vi.fn().mockResolvedValue(response(rows));
+    const appointments = await bookingExistingAppointments(base, session, undefined, request);
+    expect(request.mock.calls[0][0]).toBe(`${base}/tutores/${tutorId}/agendamentos`);
+    expect(request.mock.calls[0][1].headers.Authorization).toBe(`Bearer ${token}`);
+    const pets = [{ idPet: petId, nome: 'Mel' }, { idPet: otherPet, nome: 'Thor' }];
+    const selected = selectedPetAppointments(appointments, pets, [petId]);
+    expect([...selected.keys()]).toEqual(['2026-12-01', '2026-12-02']);
+    expect([...selected.get('2026-12-02')]).toEqual(['Mel']);
+    expect([...selectedPetAppointments(appointments, pets, [petId, otherPet]).get('2026-12-02')]).toEqual(['Mel', 'Thor']);
+    expect(selectedPetAppointments(appointments, pets, []).size).toBe(0);
+});
+it('envia início e dias da semana ao orçar e contratar plano de creche', async () => {
+    const request = vi.fn().mockResolvedValueOnce(response({ valorTotal: 150, datasUtilizacao: ['2026-12-01'] })).mockResolvedValueOnce(response({ valorTotal: 150, aguardandoAprovacao: true }));
+    const service = { id: 3, modalidade: 'PLANO', frequencia: '2' };
+    const dates = ['2026-12-01', '2026-12-03'];
+    await bookingBudget(base, session, service, [petId], dates, undefined, request, [4, 2]);
+    await saveTutorBooking(base, session, service, [petId], dates, request, [4, 2]);
+    for (const [, options] of request.mock.calls) expect(JSON.parse(options.body)).toEqual({ idServico: 3, idsPet: [petId], dataInicioPlano: '2026-12-01', diasSemana: ['TERCA', 'QUINTA'] });
+    await expect(saveTutorBooking(base, session, service, [petId], dates, request, [2])).rejects.toThrow('dias da semana');
+});
+it('informa conflitos de agendamento conhecidos sem exibir erros internos', async () => {
+    const conflict = body => new Response(JSON.stringify(body), { status: 409, headers: { 'Content-Type': 'application/json' } });
+    const request = vi.fn().mockResolvedValueOnce(conflict({ message: 'Mel já possui agendamento em 2026-12-01.' }))
+        .mockResolvedValueOnce(conflict({ message: 'Sem vagas suficientes em 2026-12-01.' }))
+        .mockResolvedValueOnce(conflict({ message: 'SQL stack trace: dados internos' }));
+    const service = { id: 2, modalidade: 'DIARIA', categoria: 'HOTEL' };
+    await expect(saveTutorBooking(base, session, service, [petId], ['2026-12-01'], request)).rejects.toThrow('Mel já possui agendamento em 01/12/2026, inclusive em outro serviço.');
+    await expect(saveTutorBooking(base, session, service, [petId], ['2026-12-01'], request)).rejects.toThrow('Não há vagas suficientes em 01/12/2026.');
+    await expect(saveTutorBooking(base, session, service, [petId], ['2026-12-01'], request)).rejects.toThrow('Não foi possível agendar: as vagas, os agendamentos ou o plano mudaram.');
+});
+it('identifica pet e data quando o backend informa um agendamento em conflito', async () => {
+    const request = vi.fn().mockResolvedValue(new Response(JSON.stringify({ message: 'Mel já possui agendamento em 2026-12-01.' }), { status: 409, headers: { 'Content-Type': 'application/json' } }));
+    const service = { id: 2, modalidade: 'DIARIA', categoria: 'HOTEL' };
+    await expect(saveTutorBooking(base, session, service, [petId], ['2026-12-01'], request)).rejects.toMatchObject({ status: 409, fields: { conflictPetName: 'Mel', conflictDate: '2026-12-01' } });
 });
 it('consulta presença com UUID do pet e faz check-in pelo agendamento numérico', async () => {
     const request = vi.fn().mockResolvedValueOnce(response([{ idPet: petId, idAgendamento: 8, nomePet: 'Mel', situacao: 'AGENDADO' }])).mockResolvedValueOnce(new Response(null, { status: 204 }));

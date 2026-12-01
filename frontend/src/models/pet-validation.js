@@ -38,6 +38,8 @@ export function validatePetField(key, value, required = false, today = new Date(
         if (!iso)
             return 'Data inválida';
         const localToday = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+        if (key === 'validade' && iso < localToday)
+            return 'A validade deve ser hoje ou uma data futura.';
         if (key !== 'validade' && (iso > localToday || key === 'nascimento' && iso === localToday))
             return 'Data inválida';
     }
@@ -59,7 +61,7 @@ export function validatePetForm(fields, records, backend = false) {
     }
     for (const key of ['castrado', 'convenio'])
         if (backend && fields[key] && !['Sim', 'Não'].includes(fields[key])) errors[key] = 'Selecione Sim ou Não.';
-    for (const [key, max] of [['nome', 100], ['raca', 100], ['obs', 200], ['relacionamento-com-outros-pets', 100]])
+    for (const [key, max] of [['nome', 100], ['raca', 100], ['veterinario', 100], ['obs', 200], ['relacionamento-com-outros-pets', backend ? 50 : 100]])
         if ((fields[key] || '').trim().length > max) errors[key] = `Informe no máximo ${max} caracteres.`;
     for (const kind of ['vacinas', 'medicamentos']) {
         for (const id of records[kind]) {
@@ -73,7 +75,7 @@ export function validatePetForm(fields, records, backend = false) {
                     errors[path] = error;
             }
             if (kind === 'vacinas') {
-                const key = `vacinas.${id}.validade`, error = validatePetField('validade', fields[key] || '');
+                const key = `vacinas.${id}.validade`, error = validatePetField('validade', fields[key] || '', backend);
                 if (error)
                     errors[key] = error;
             }
@@ -86,5 +88,7 @@ export function validatePetForm(fields, records, backend = false) {
 export function validatePetPhoto(file) {
     if (!PET_PHOTO_TYPES.includes(file.type))
         return 'Escolha uma foto JPG, PNG ou WebP.';
+    if (!file.size)
+        return 'Escolha uma foto que não esteja vazia.';
     return file.size > MAX_PET_PHOTO_BYTES ? 'A foto deve ter no máximo 5 MB.' : '';
 }

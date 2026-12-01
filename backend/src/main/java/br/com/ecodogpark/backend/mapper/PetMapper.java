@@ -143,6 +143,27 @@ public class PetMapper {
         );
     }
 
+    public static VacinaSaudeResponse entityParaVacinaSaude(VacinasDoPetEntity vacina) {
+        return new VacinaSaudeResponse(
+                vacina.getVacina().getIdVacinas(),
+                vacina.getVacina().getNome(),
+                vacina.getVacina().getTipo(),
+                vacina.getDataAplicacao(),
+                vacina.getDataValidade()
+        );
+    }
+
+    public static MedicacaoSaudeResponse entityParaMedicacaoSaude(MedicacoesDoPetEntity medicacao) {
+        return new MedicacaoSaudeResponse(
+                medicacao.getFkMedicacao().getIdMedicacoes(),
+                medicacao.getFkMedicacao().getNome(),
+                medicacao.getFkMedicacao().getTipo(),
+                medicacao.getFrequencia(),
+                medicacao.getDosagem(),
+                medicacao.getEmUso()
+        );
+    }
+
     public static void AtualizarEntity(PetsEntity pet, CadastroPetRequest request) {
         pet.setNome(request.nome());
         pet.setRaca(request.raca());

@@ -180,6 +180,29 @@ public class TutorService {
     }
 
     @Transactional
+    public DetalhesPetResponse buscarDetalhesPet(UUID idTutor, UUID idPet) {
+        UsuariosEntity tutor = buscarTutor(idTutor);
+        PetsEntity pet = petRepository.findById(idPet)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pet não encontrado"));
+        if (!tutor.getIdUsuario().equals(pet.getFkUsuario().getIdUsuario())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Este pet não pertence ao tutor informado");
+        }
+
+        List<VacinaSaudeResponse> vacinas = vacinasDoPetRepository.findByPet(pet).stream()
+                .map(PetMapper::entityParaVacinaSaude).toList();
+        List<MedicacaoSaudeResponse> medicacoes = medicacoesDoPetRepository.findByFkPet(pet).stream()
+                .map(PetMapper::entityParaMedicacaoSaude).toList();
+        List<AlergiaResponse> alergias = alergiasDoPetRepository.findByPet(pet).stream()
+                .map(item -> TutorMapper.entityParaResponse(item.getAlergia())).toList();
+
+        return new DetalhesPetResponse(pet.getIdPet(), tutor.getIdUsuario(), pet.getNome(),
+                pet.getRaca(), pet.getSexo(), pet.getCastrado(), pet.getDataNascimento(),
+                pet.getObservacao(), pet.getRelacaoComOutros(), pet.getVeterinario(),
+                pet.getTelefoneVeterinario(), pet.getConvenio(), pet.getFotoUrl(),
+                vacinas, medicacoes, alergias);
+    }
+
+    @Transactional
     public CadastroPetResponse atualizarDadosPet(UUID idTutor, UUID idPet, CadastroPetRequest cadastroPetRequest) {
         UsuariosEntity tutor = buscarTutor(idTutor);
 

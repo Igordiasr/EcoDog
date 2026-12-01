@@ -21,6 +21,7 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; }
+html { scroll-padding-top: 100px; }
 h1, h2, h3, h4, p { margin: 0; }
 button, input, textarea, select { font: inherit; }
 button { cursor: pointer; }
@@ -80,6 +81,10 @@ button:disabled { cursor: not-allowed; }
  .design-desktop .page-footer[data-design-name="Footer"] > [data-design-name="Redes"] { left: auto; right: 80px; }
  .design-desktop .page-footer[data-design-name="Footer"] > [data-design-name="Contatos"] > [data-design-name="Contatos"] { text-align: left; }
 .design-flow { position: relative; width: 100%; height: auto; min-width: 0; overflow: visible; }
+.header-placeholder { width: 100%; height: 88px; flex-shrink: 0; }
+.design-mobile .header-placeholder { height: 80px; }
+.design-page .design-header { position: fixed !important; top: 0 !important; left: 0 !important; width: 100% !important; z-index: 40 !important; }
+.design-page [data-design-name="Cabeçalho e navegação"]:has(> .design-header) { z-index: 40 !important; }
 .static-canvas { min-height: 1024px; }
 .login-screen { min-height: 100dvh; }
 .login-screen [data-design-name='conteudo'] { padding: 24px; min-height: calc(100dvh - 88px); display: flex; justify-content: center; align-items: center; }
@@ -438,7 +443,7 @@ input.design-input, select.design-input, textarea.design-input { display: block;
 .assistant-trigger > [data-design-name="Abrir Assistente EcoMigo"] { transform: scale(2.142857); transform-origin: top left; }
 [data-design-name="Avatar do assistente"] { zoom: 1.3; }
 [data-design-name="Avatar do assistente"] > [data-design-name="Cachorro e balão • vetores originais"] { transform: scale(1.3); transform-origin: center; }
-.navigation-menu { position: absolute; z-index: 50; left: 64px; top: 100px; width: 248px; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); border-radius: 16px; box-shadow: 0 5px 14px #17472a26; }
+.navigation-menu { position: fixed; z-index: 50; left: 64px; top: 100px; width: 248px; max-height: calc(100dvh - 112px); overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); border-radius: 16px; box-shadow: 0 5px 14px #17472a26; }
 .navigation-menu button { display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; color: var(--primary-accessible); font-family: "Lilita One", sans-serif; }
 .navigation-menu button[aria-current] { background: var(--brand); color: var(--surface); }
 .modal { position: fixed; inset: 0; margin: auto; padding: 0; width: min(800px, calc(100% - 40px)); max-width: calc(100% - 40px); max-height: calc(100svh - 40px); border: 0; border-radius: 24px; background: var(--surface); overflow: auto; box-shadow: 0 5px 14px #17472a26; }
@@ -719,7 +724,7 @@ input.design-input, select.design-input, textarea.design-input { display: block;
 }
 .registration-page { position: relative; flex: 1; background: var(--background); color: var(--brand); }
 .registration-page::before { content: ''; position: absolute; inset: 0; background: url('/design-assets/scheduling-paws-spaced.svg') center / 720px 108px repeat; opacity: .06; pointer-events: none; }
-.registration-header { position: relative; height: 88px; padding: 0 64px; display: flex; align-items: center; background: var(--brand); box-shadow: 0 4px 7px #00000026; }
+.registration-header { position: sticky; top: 0; z-index: 40; height: 88px; padding: 0 64px; display: flex; align-items: center; background: var(--brand); box-shadow: 0 4px 7px #00000026; }
 .registration-header button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: transparent; }
 .registration-header button img { width: 27px; height: 24px; }
 .registration-brand { position: absolute; left: 50%; transform: translateX(-50%); color: var(--accent); font: 40px/normal 'Luckiest Guy', sans-serif; filter: drop-shadow(2px 3px 0 #000); text-decoration: none; white-space: nowrap; }

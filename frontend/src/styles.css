@@ -490,7 +490,9 @@ input.design-input, select.design-input, textarea.design-input { display: block;
 .profile-content .profile-actions button { min-height: 46px; border: 1px solid #96b6a3; border-radius: 8px; background: white; color: #247346; font: 16px/1.4 "Lilita One", sans-serif; }
 .profile-actions button:first-child { flex: 0 0 160px; }
 .profile-content .profile-actions button:last-child { flex: 1; border-color: #247346; background: #247346; color: white; }
-.profile-content .profile-logout { align-self: flex-start; min-height: 32px; padding: 0; border: 0; background: transparent; color: #52675a; font: 12px/1.4 Roboto, sans-serif; text-decoration: underline; }
+.profile-content .profile-logout { align-self: stretch; min-height: 44px; padding: 10px 16px; border: 1px solid #a32d2d; border-radius: 8px; background: #fff5f5; color: #8b2020; font: 16px/1.4 "Lilita One", sans-serif; }
+.profile-content .profile-logout:hover:not(:disabled) { background: #fce4e4; }
+.profile-content .profile-logout:focus-visible { outline: 3px solid #8b2020; outline-offset: 2px; }
 .profile-content button:disabled { opacity: .55; cursor: not-allowed; }
 .profile-status { display: flex; flex-direction: column; gap: 12px; padding: 0 32px 32px; }
 @media (max-width: 600px) {

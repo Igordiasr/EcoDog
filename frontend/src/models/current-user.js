@@ -20,8 +20,8 @@ function normalizeUser(user, auth) {
 
 export async function loadCurrentUser(baseUrl, session, signal, request) {
     const auth = currentAuth(session);
-    const prefix = { tutor: '/tutores/conta', monitor: '/usuarios/monitores', admin: '/usuarios/administradores' }[auth.profile];
-    const user = await requestJson(baseUrl, `${prefix}/${encodeURIComponent(auth.id)}`, { headers: { Authorization: `Bearer ${auth.token}` } }, signal, request);
+    const path = auth.profile === 'tutor' ? `/tutores/conta/${encodeURIComponent(auth.id)}` : '/usuarios/conta';
+    const user = await requestJson(baseUrl, path, { headers: { Authorization: `Bearer ${auth.token}` } }, signal, request);
     return normalizeUser(user, auth);
 }
 
@@ -42,15 +42,15 @@ export async function updateCurrentTutor(baseUrl, session, fields, signal, reque
     }, signal, request);
     return normalizeUser(user, auth);
 }
-export async function updateTutorPassword(baseUrl, session, fields, signal, request) {
+export async function updateCurrentUserPassword(baseUrl, session, fields, signal, request) {
     const auth = currentAuth(session);
-    if (auth.profile !== 'tutor') throw new Error('Alteração de senha indisponível para este acesso.');
     const { senhaAtual = '', novaSenha = '', confirmacao = '' } = fields;
     if (!senhaAtual.trim()) throw new Error('Informe sua senha atual.');
     if (novaSenha.length < 8 || novaSenha.length > 100 || !/[a-zA-Z]/.test(novaSenha) || !/[0-9]/.test(novaSenha)) throw new Error('Use de 8 a 100 caracteres, com letras e números.');
     if (novaSenha !== confirmacao) throw new Error('Confira a confirmação da nova senha.');
     try {
-        await requestJson(baseUrl, `/tutores/conta/${encodeURIComponent(auth.id)}/senha`, {
+        const path = auth.profile === 'tutor' ? `/tutores/conta/${encodeURIComponent(auth.id)}/senha` : '/usuarios/conta/senha';
+        await requestJson(baseUrl, path, {
             method: 'PATCH', headers: { Authorization: `Bearer ${auth.token}` }, body: { senhaAtual, novaSenha },
         }, signal, request);
     } catch (error) {

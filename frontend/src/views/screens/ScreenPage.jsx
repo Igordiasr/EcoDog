@@ -941,7 +941,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
     };
     const enhance = (node, inDashboardForm = false) => {
         if (preview && ['TL10', 'TL11', 'TL12'].includes(id)) node = monitorPreviewWithoutPetIds(node);
-        if (id === 'TL17' && !preview && !dialog) {
+        if (id === 'TL17' && !preview && (!dialog || dialog === 'profile')) {
             if (node.name === 'Tabela de planos') return { ...node, name: 'Serviços administrativos integrados', children: [] };
             if (['Ao9hK', 'zzn30'].includes(node.id)) return { ...node, className: 'hidden', children: [] };
             if (['rAmJV', 'zCeQs'].includes(node.id)) return { ...node, children: ['Consulte os serviços e gerencie os planos cadastrados.'] };
@@ -975,7 +975,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
         if (id === 'TL06' && !dialog && (node.name === 'Listagem de alergias' || node.id === 'x2uAZ'))
             return { ...node, name: 'Pet allergies' };
         let children = node.children?.filter(c => !(id === 'TL13' && inDashboardForm && content(c).trim() === '×')).map(c => typeof c === 'string' ? c : enhance(c, inDashboardForm));
-        if (id === 'TL10' && !dialog && monitorBlockReason && children) {
+        if (id === 'TL10' && (!dialog || dialog === 'profile') && monitorBlockReason && children) {
             const headerIndex = children.findIndex(child => typeof child !== 'string' && child.name === 'Cabeçalho e navegação');
             if (headerIndex !== -1) children.splice(headerIndex + 1, 0, { tag: 'section', id: 'monitor-availability-notice', name: 'Alterações indisponíveis', className: 'monitor-availability-notice', monitorNotice: monitorBlockReason });
         }
@@ -1076,7 +1076,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
             return diaryActionsDesign({ ...node, children });
         if (id === 'TL11')
             return !preview ? presenceDesign(checkInFeedDesign(removeExpectedTime({ ...node, children })), presence) : checkInFeedDesign(removeExpectedTime({ ...node, children }));
-        if (id === 'TL12' && !preview && !dialog)
+        if (id === 'TL12' && !preview && (!dialog || dialog === 'profile'))
             return dailyActivitiesDesign({ ...node, children }, dailyActivities, currentUser?.token === session?.token ? currentUser?.name : undefined);
         if (id === 'TL14')
             return managementCalendarDesign({ ...node, children }, managementCalendar);

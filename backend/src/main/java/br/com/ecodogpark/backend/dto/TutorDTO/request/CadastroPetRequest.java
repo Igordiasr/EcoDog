@@ -50,14 +50,18 @@ public record CadastroPetRequest(
         @NotNull
         Boolean convenio,
 
-        @Schema(description = "Vacinas associadas ao pet")
+        String fotoUrl,
+
+        @Schema(description = "Vacinas associadas ao pet. Envie uma lista vazia quando não houver vacinas.", requiredMode = Schema.RequiredMode.REQUIRED)
         @NotNull
         List<@Valid CadastroVacinaPetRequest> vacinasDoPet,
 
-        @Schema(description = "Alergias associadas ao pet")
+        @Schema(description = "Alergias associadas ao pet. Envie uma lista vazia quando não houver alergias.", requiredMode = Schema.RequiredMode.REQUIRED)
+        @NotNull
         List<@Valid CadastroAlergiaPetRequest> alergiasDoPet,
 
-        @Schema(description = "Medicações associadas ao pet")
+        @Schema(description = "Medicações associadas ao pet. Envie uma lista vazia quando não houver medicações.", requiredMode = Schema.RequiredMode.REQUIRED)
+        @NotNull
         List<@Valid CadastroMedicacaoPetRequest> medicacoesDoPet
 ) {
 }

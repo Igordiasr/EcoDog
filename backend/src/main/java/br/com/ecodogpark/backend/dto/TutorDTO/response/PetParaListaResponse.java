@@ -18,6 +18,8 @@ public record PetParaListaResponse(
         @Schema(description = "Indica se o pet é castrado", example = "true")
         Boolean castrado,
         @Schema(description = "Data de nascimento do pet", example = "2020-05-10")
-        LocalDate dataNascimento
+        LocalDate dataNascimento,
+
+        String fotoUrl
 ) {
 }

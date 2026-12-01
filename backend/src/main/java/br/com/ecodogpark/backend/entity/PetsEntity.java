@@ -46,6 +46,8 @@ public class PetsEntity {
 
     @Column(nullable = false)
     private Boolean deletado = false;
+    @Column(name = "foto_url")
+    private String fotoUrl;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "fk_usuario")
@@ -157,5 +159,13 @@ public class PetsEntity {
 
     public void setFkUsuario(UsuariosEntity fkUsuario) {
         this.fkUsuario = fkUsuario;
+    }
+
+    public String getFotoUrl() {
+        return fotoUrl;
+    }
+
+    public void setFotoUrl(String fotoUrl) {
+        this.fotoUrl = fotoUrl;
     }
 }

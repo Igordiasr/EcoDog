@@ -43,6 +43,9 @@ public record CadastroPetResponse(
         Boolean convenio,
         @Schema(description = "Identificador do tutor", example = "1")
         UUID idTutor,
+
+        String fotoUrl,
+        
         @Schema(description = "Medicações associadas ao pet")
         List<MedicacaoParaListaResponse> medicacoesDoPet,
         @Schema(description = "Vacinas associadas ao pet")

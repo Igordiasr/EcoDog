@@ -13,9 +13,9 @@ describe('Foto local do pet', () => {
             expect(request).toHaveBeenCalledWith('/local-api/pet-images', { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: file });
         } finally { vi.unstubAllGlobals(); }
     });
-    it('inclui somente a referência no JSON de cadastro', () => {
+    it('não inclui foto no JSON enquanto o backend não oferece suporte', () => {
         const body = petRegistrationBody({ convenio: 'Não', obs: '', 'relacionamento-com-outros-pets': '', photo: new Blob(['image']), fotoUrl: 'http://localhost:5173/arquivos/pets/abc.png' });
-        expect(body.fotoUrl).toBe('http://localhost:5173/arquivos/pets/abc.png');
+        expect(body).not.toHaveProperty('fotoUrl');
         expect(body).not.toHaveProperty('photo');
     });
 });

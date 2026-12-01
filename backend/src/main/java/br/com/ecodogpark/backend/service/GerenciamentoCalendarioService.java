@@ -61,7 +61,8 @@ public class GerenciamentoCalendarioService {
                     return new AlunoAgendadoResponse(
                             agendamento.getIdAgendamentos(), pet.getIdPet(), pet.getNome(),
                             pet.getRaca(), idade, tutor.getNome(),
-                            agendamento.getSituacao() == null ? null : agendamento.getSituacao().name());
+                            agendamento.getSituacao() == null ? null : agendamento.getSituacao().name(),
+                            pet.getFotoUrl());
                 }).toList();
 
         return new CalendarioDiaResponse(

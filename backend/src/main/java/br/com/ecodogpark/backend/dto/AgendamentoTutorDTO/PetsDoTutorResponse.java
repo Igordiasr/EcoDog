@@ -11,6 +11,8 @@ public record PetsDoTutorResponse(
         @Schema(description = "Nome do pet", example = "Thor")
         String nomePet,
         @Schema(description = "Indica se o pet foi aprovado na adaptação")
-        Boolean statusAdaptacao
+        Boolean statusAdaptacao,
+        @Schema(description = "URL da foto do pet")
+        String fotoUrl
 ) {
 }

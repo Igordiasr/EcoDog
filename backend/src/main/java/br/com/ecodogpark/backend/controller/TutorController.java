@@ -2,6 +2,7 @@ package br.com.ecodogpark.backend.controller;
 
 import br.com.ecodogpark.backend.dto.TutorDTO.request.*;
 import br.com.ecodogpark.backend.dto.TutorDTO.response.*;
+import br.com.ecodogpark.backend.config.JWTUserData;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -17,7 +18,9 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 @Tag(name = "Requisições tutor", description = "Endpoints para requisições relacionadas ao tutor")
 @RestController
@@ -81,6 +84,22 @@ public class  TutorController {
             @PathVariable UUID idTutor
     ) { return tutorService.listarPets(idTutor); }
 
+    @Operation(summary = "Consultar ficha e saúde do pet", description = "Retorna os dados cadastrais, vacinas, medicações e alergias do pet pertencente ao tutor autenticado")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Ficha do pet encontrada"),
+            @ApiResponse(responseCode = "403", description = "Pet ou tutor não pertence à sessão autenticada"),
+            @ApiResponse(responseCode = "404", description = "Tutor ou pet não encontrado")
+    })
+    @PreAuthorize("hasRole('TUTOR')")
+    @GetMapping("/{idTutor}/pets/{idPet}")
+    public DetalhesPetResponse detalhesPet(@PathVariable UUID idTutor, @PathVariable UUID idPet,
+                                          @Parameter(hidden = true) @AuthenticationPrincipal JWTUserData usuario) {
+        if (usuario == null || !idTutor.equals(usuario.userId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acesso permitido apenas ao próprio tutor");
+        }
+        return tutorService.buscarDetalhesPet(idTutor, idPet);
+    }
+
     @Operation(summary = "Lista as alergias cadastradas", description = "Requisição para listar todas as alergias disponíveis no catálogo compartilhado entre os tutores")
     @ApiResponses({@ApiResponse(responseCode = "200", description = "Alergias listadas com sucesso")})
     @PreAuthorize("hasRole('TUTOR')")
@@ -105,7 +124,7 @@ public class  TutorController {
         return ResponseEntity.ok(tutorService.listarVacinas());
     }
 
-    @Operation(summary = "Cadastra um novo pet", description = "Requisição para criar o cadastro de um novo pet através do identificador do tutor")
+    @Operation(summary = "Cadastra um novo pet", description = "Cria o cadastro do pet e associa vacinas, alergias e medicações informadas. As três listas são obrigatórias; envie [] quando não houver itens.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Pet cadastrado com sucesso"),
             @ApiResponse(responseCode = "400", description = "Informa quais dados estão inválidos", content = @Content),
@@ -176,7 +195,7 @@ public class  TutorController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    @Operation(summary = "Atualizar pet", description = "Requisição para atualizar os dados do pet e substituir suas medicações, vacinas e alergias, com base nos identificadores do tutor e do pet. Retorna o cadastro completo atualizado. O pet deve pertencer ao tutor informado")
+    @Operation(summary = "Atualizar pet", description = "Atualiza os dados do pet e substitui as listas de vacinas, alergias e medicações pelas listas enviadas. As três listas são obrigatórias; envie [] para remover os itens daquela categoria. Medicações com registros no diário são mantidas como inativas para preservar o histórico. Retorna o cadastro completo atualizado.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Pet atualizado com sucesso"),
             @ApiResponse(responseCode = "400", description = "Informa quais dados estão inválidos", content = @Content),

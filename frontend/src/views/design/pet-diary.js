@@ -1,5 +1,6 @@
 import { content, nodes } from './types';
 import { findDesignNode } from './structure-booking';
+import { petPhotoDesign } from './pet-photo';
 
 export function integratedPetDiaryDesign(root, model, day) {
     const { data, pet } = model;
@@ -9,6 +10,7 @@ export function integratedPetDiaryDesign(root, model, day) {
     const clone = (node, suffix) => typeof node === 'string' ? node : { ...node, id: `${node.id}-${suffix}`, children: node.children?.map(child => clone(child, suffix)) };
     const visit = node => {
         if (typeof node === 'string') return node;
+        if (node.name === 'Foto do pet') return petPhotoDesign(node, pet?.fotoUrl, pet?.nome);
         if (node.name === 'Apresentação') return { ...node, children: node.children?.map(c => typeof c !== 'string' && c.name === 'Título' ? text(c, `Diário de ${pet?.nome || 'seu pet'}`, 'pet') : c) };
         if (node.name === 'Pet') return text(node, pet ? `${pet.nome} • ${pet.raca || ''}` : 'Selecione um pet', 'pet');
         if (node.name === 'Seletor de data') return { ...node, children: node.children?.map(c => { if (typeof c === 'string') return c; return { ...c, children: c.children?.map(x => typeof x !== 'string' && x.name === 'Ação' && /\d/.test(content(x)) ? text(x, day.split('-').reverse().join('/'), 'date') : x) }; }) };

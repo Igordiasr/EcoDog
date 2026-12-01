@@ -56,3 +56,47 @@ test('consulta de CEP não apaga alterações manuais nem ao voltar entre etapas
     await page.getByRole('button', { name: 'Avançar' }).click();
     await expect(page.getByLabel('Rua / Logradouro')).toHaveValue('Rua manual');
 });
+
+for (const [device, width] of [['desktop', 1280], ['mobile', 390]]) {
+    test(`cadastro completo pelo teclado em ${device}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 800 });
+        let payload, calls = 0;
+        await page.route('**/viacep.com.br/**', route => route.fulfill({ json: { erro: true }, headers: { 'access-control-allow-origin': '*' } }));
+        await page.route('**/auth/cadastrar', route => {
+            if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+            calls++;
+            payload = route.request().postDataJSON();
+            return route.fulfill({ status: 201, headers: cors, json: { id: '550e8400-e29b-41d4-a716-446655440000', nome: 'Maria', email: 'maria@example.com' } });
+        });
+        await page.goto('/cadastro');
+        const personal = [
+            ['Nome', 'Maria'], ['Sobrenome', 'Silva'], ['E-mail', 'maria@example.com'],
+            ['Telefone com DDD', '11912345678'], ['CPF', '52998224725'],
+            ['Senha', 'senha123'], ['Confirmação de senha', 'senhaerrada'],
+        ];
+        await page.getByLabel('Nome', { exact: true }).focus();
+        for (let i = 0; i < personal.length; i++) {
+            await expect(page.getByLabel(personal[i][0], { exact: true })).toBeFocused();
+            await page.keyboard.type(personal[i][1]);
+            if (i < personal.length - 1) await page.keyboard.press('Tab');
+        }
+        await page.keyboard.press('Enter');
+        await expect(page.getByRole('alert')).toHaveText('Confira a confirmação de senha.');
+        expect(calls).toBe(0);
+        await page.keyboard.press('ControlOrMeta+A');
+        await page.keyboard.type('senha123');
+        await page.keyboard.press('Enter');
+        await expect(page.getByText('Etapa 2 de 2 • Endereço')).toBeVisible();
+        await page.keyboard.press('Tab');
+        const address = [['CEP', '01001000'], ['Rua / Logradouro', 'Praça da Sé'], ['Número', '10'], ['Complemento (opcional)', ''], ['Bairro', 'Sé'], ['Cidade', 'São Paulo']];
+        for (let i = 0; i < address.length; i++) {
+            await expect(page.getByLabel(address[i][0], { exact: true })).toBeFocused();
+            if (address[i][1]) await page.keyboard.type(address[i][1]);
+            if (i < address.length - 1) await page.keyboard.press('Tab');
+        }
+        await page.keyboard.press('Enter');
+        await expect(page).toHaveURL(/\/entrar$/);
+        expect(calls).toBe(1);
+        expect(payload.endereco).toEqual({ cep: '01001000', rua: 'Praça da Sé', numero: '10', complemento: '', bairro: 'Sé', cidade: 'São Paulo' });
+    });
+}

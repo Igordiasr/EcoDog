@@ -159,7 +159,7 @@ export function ResetPasswordPage({ api }) {
 
 export function MyProfile({ session, onLogout, onClose, onSessionExpired }) {
     const isTutor = session?.profile === 'tutor';
-    const [state, setState] = useState(isTutor ? { loading: true } : {}), [attempt, setAttempt] = useState(0);
+    const [state, setState] = useState({ loading: true }), [attempt, setAttempt] = useState(0);
     const [tab, setTab] = useState(isTutor ? 'dados' : 'seguranca'), [fields, setFields] = useState({}), [password, setPassword] = useState({});
     const [cepChanged, setCepChanged] = useState(false), [addressStatus, setAddressStatus] = useState('');
     const [busy, setBusy] = useState(false), [message, setMessage] = useState(''), [error, setError] = useState(''), [logoutError, setLogoutError] = useState('');
@@ -167,7 +167,6 @@ export function MyProfile({ session, onLogout, onClose, onSessionExpired }) {
     fieldsRef.current = fields;
     const baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
     useEffect(() => {
-        if (!isTutor) return;
         const controller = new AbortController(); setState({ loading: true });
         loadCurrentUser(baseUrl, session, controller.signal)
             .then(user => { if (!controller.signal.aborted) { setState({ user }); setFields({ ...user, ...(user.endereco || {}) }); } })
@@ -226,7 +225,7 @@ export function MyProfile({ session, onLogout, onClose, onSessionExpired }) {
     }}/></label>;
     const canShowForm = state.user || !isTutor;
     return <section className="dialog-content profile-content" aria-labelledby="my-profile-title">
-        <header className="profile-intro"><h2 id="my-profile-title">Meu perfil</h2><p>{isTutor ? 'Cuide dos seus dados por aqui.' : 'Cuide da segurança da sua conta.'}</p></header>
+        <header className="profile-intro"><h2 id="my-profile-title">Meu perfil</h2><p>{isTutor ? 'Cuide dos seus dados por aqui.' : 'Confira seus dados e cuide da segurança da sua conta.'}</p></header>
         {isTutor && <div className="profile-tabs" role="tablist" aria-label="Meu perfil" onKeyDown={event => {
             if (!busy && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
                 event.preventDefault();
@@ -238,8 +237,16 @@ export function MyProfile({ session, onLogout, onClose, onSessionExpired }) {
             <button type="button" role="tab" id="profile-tab-dados" tabIndex={tab === 'dados' ? 0 : -1} aria-selected={tab === 'dados'} aria-controls="profile-panel" disabled={busy} onClick={() => changeTab('dados')}>Meus dados</button>
             <button type="button" role="tab" id="profile-tab-seguranca" tabIndex={tab === 'seguranca' ? 0 : -1} aria-selected={tab === 'seguranca'} aria-controls="profile-panel" disabled={busy} onClick={() => changeTab('seguranca')}>Segurança</button>
         </div>}
-        {state.loading ? <p className="profile-status" role="status">Carregando seus dados…</p> : !canShowForm ? <div className="profile-status"><p role="alert">{state.error}</p><button type="button" onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button></div> : <form className="profile-form" onSubmit={save}>
+        {isTutor && state.loading ? <p className="profile-status" role="status">Carregando seus dados…</p> : !canShowForm ? <div className="profile-status"><p role="alert">{state.error}</p><button type="button" onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button></div> : <form className="profile-form" onSubmit={save}>
             <div id="profile-panel" role={isTutor ? 'tabpanel' : undefined} aria-labelledby={isTutor ? `profile-tab-${tab}` : undefined} className="profile-panel">
+                {!isTutor && <section className="profile-section" aria-labelledby="profile-account-title">
+                    <h3 id="profile-account-title">Dados da conta</h3>
+                    {state.loading ? <p role="status">Carregando seus dados…</p> : state.error ? <div className="profile-warning"><p role="alert">Não foi possível carregar seus dados.</p><button type="button" disabled={busy} onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button></div> : state.user && <dl className="profile-account-details">
+                        <div><dt>Nome</dt><dd>{[state.user.nome, state.user.sobrenome].filter(Boolean).join(' ')}</dd></div>
+                        <div><dt>E-mail</dt><dd>{state.user.email || 'Não informado'}</dd></div>
+                        <div><dt>Telefone</dt><dd>{state.user.telefone ? inputMasks.telefone(state.user.telefone) : 'Não informado'}</dd></div>
+                    </dl>}
+                </section>}
                 {tab === 'dados' ? <>
                     <div className="profile-identity"><strong>{state.user ? [state.user.nome, state.user.sobrenome].filter(Boolean).join(' ') : 'Dados da conta indisponíveis'}</strong>{state.user?.email && <span>{state.user.email}</span>}<small>Nome e e-mail vinculados à sua conta.</small></div>
                     <div className="profile-section"><h3>Telefone</h3>{field('telefone', 'Celular com DDD', { type: 'tel', maxLength: 20, autoComplete: 'tel' })}<p className="profile-help">Usaremos este número para entrar em contato.</p></div>

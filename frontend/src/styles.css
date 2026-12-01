@@ -472,6 +472,10 @@ input.design-input, select.design-input, textarea.design-input { display: block;
 .profile-identity small, .profile-help { color: #52675a; font: 12px/1.4 Roboto, sans-serif; }
 .profile-section, .profile-security { display: flex; flex-direction: column; gap: 12px; }
 .profile-section h3, .profile-security h3 { margin: 0; color: #247346; font: 20px/1.4 "Lilita One", sans-serif; }
+.profile-account-details { display: grid; gap: 12px; margin: 0; padding: 16px; border-radius: 12px; background: #eff7f2; }
+.profile-account-details div { min-width: 0; }
+.profile-account-details dt { color: #247346; font: 14px/1.4 "Lilita One", sans-serif; }
+.profile-account-details dd { margin: 2px 0 0; color: #182d21; font-size: 16px; overflow-wrap: anywhere; }
 .profile-security { gap: 16px; padding-top: 8px; }
 .profile-security h3 { font-size: 24px; }
 .profile-security .profile-help { margin-top: 8px; }

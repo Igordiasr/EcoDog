@@ -29,17 +29,23 @@ test('tutor consulta CEP e salva o próprio endereço', async ({ page }) => {
     expect(saved.endereco).toEqual({ cep: '01310100', rua: 'Avenida Paulista', numero: '123', complemento: '', bairro: 'Bela Vista', cidade: 'São Paulo' });
 });
 
-test('monitor acessa somente segurança mesmo quando a consulta de perfil é bloqueada', async ({ page }) => {
+test('monitor pode tentar novamente quando a consulta de perfil falha', async ({ page }) => {
     await login(page, 'MONITOR');
-    await page.route('**/usuarios/conta', route => route.fulfill({ status: 403, headers: cors, json: {} }));
+    let available = false;
+    await page.route('**/usuarios/conta', route => route.fulfill(available
+        ? { status: 200, headers: cors, json: { id, nome: 'Ana', sobrenome: 'Silva', email: 'ana@example.com', telefone: '11912345678' } }
+        : { status: 403, headers: cors, json: {} }));
     await page.goto('/monitor/check-in');
     await page.getByRole('button', { name: 'Meus Dados' }).first().click();
-    await expect(page.getByText('A consulta de perfil do monitor não está liberada pelo backend.')).toHaveCount(0);
+    await expect(page.getByText('Não foi possível carregar seus dados.')).toBeVisible();
     await expect(page.getByLabel('Celular com DDD')).toHaveCount(0);
     await expect(page.getByRole('tab', { name: 'Meus dados' })).toHaveCount(0);
     await expect(page.getByLabel('CEP', { exact: true })).toHaveCount(0);
     await expect(page.getByLabel('Senha atual')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Atualizar senha' })).toBeEnabled();
+    available = true;
+    await page.getByRole('button', { name: 'Tentar novamente' }).click();
+    await expect(page.getByText('ana@example.com')).toBeVisible();
 });
 
 test('permite preencher endereço manualmente quando o CEP não é encontrado', async ({ page }) => {
@@ -61,12 +67,16 @@ test('permite preencher endereço manualmente quando o CEP não é encontrado', 
     expect(saved.endereco.rua).toBe('Rua manual');
 });
 
-test('administrador acessa somente segurança sem oferecer edição incompatível', async ({ page }) => {
+test('administrador consulta dados sem oferecer edição', async ({ page }) => {
     await login(page, 'ADMINISTRADOR');
     await page.route('**/usuarios/conta', route => route.fulfill({ status: 200, headers: cors, json: { id, nome: 'Ana', sobrenome: 'Silva', email: 'ana@example.com', telefone: '11912345678' } }));
     await page.goto('/admin/planos');
     await page.getByRole('button', { name: 'Meus Dados' }).first().click();
-    await expect(page.getByText('ana@example.com')).toHaveCount(0);
+    const dialog = page.getByRole('dialog', { name: 'Meu Perfil' });
+    await expect(dialog.getByText('Ana Silva')).toBeVisible();
+    await expect(dialog.getByText('ana@example.com')).toBeVisible();
+    await expect(dialog.getByText('(11) 91234-5678')).toBeVisible();
+    await expect(dialog.locator('input:not([type="password"])')).toHaveCount(0);
     await expect(page.getByLabel('Celular com DDD')).toHaveCount(0);
     await expect(page.getByRole('tab', { name: 'Meus dados' })).toHaveCount(0);
     await expect(page.getByLabel('CEP', { exact: true })).toHaveCount(0);
@@ -75,9 +85,26 @@ test('administrador acessa somente segurança sem oferecer edição incompatíve
 });
 
 for (const [role, path] of [['MONITOR', '/monitor/check-in'], ['ADMINISTRADOR', '/admin/planos']]) {
+    test(`${role} consulta dados no celular sem campos editáveis`, async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 650 });
+        await login(page, role);
+        await page.route('**/usuarios/conta', route => route.fulfill({ headers: cors, json: { id, nome: 'Ana', sobrenome: 'Silva', email: 'ana@example.com', telefone: '' } }));
+        await page.goto(path);
+        await page.getByRole('button', { name: 'Meus Dados' }).first().click();
+        const dialog = page.getByRole('dialog', { name: 'Meu Perfil' });
+        await expect(dialog.getByText('Ana Silva')).toBeVisible();
+        await expect(dialog.getByText('ana@example.com')).toBeVisible();
+        await expect(dialog.getByText('Não informado')).toBeVisible();
+        await expect(dialog.locator('input:not([type="password"])')).toHaveCount(0);
+        await expect(dialog.getByRole('button', { name: 'Sair da conta' })).toBeInViewport();
+        await dialog.getByLabel('Senha atual').scrollIntoViewIfNeeded();
+        await expect(dialog.getByLabel('Senha atual')).toBeInViewport();
+        expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    });
     test(`${role} altera a própria senha`, async ({ page }) => {
         await login(page, role);
         let saved;
+        await page.route('**/usuarios/conta', route => route.fulfill({ headers: cors, json: { id, nome: 'Ana', sobrenome: 'Silva', email: 'ana@example.com', telefone: '11912345678' } }));
         await page.route('**/usuarios/conta/senha', route => {
             if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
             saved = route.request().postDataJSON();
@@ -104,10 +131,15 @@ for (const [role, paths] of [
             await page.setViewportSize({ width, height: 900 });
             await login(page, role);
             await page.route(url => url.port === '8080', route => route.fulfill({ status: 500, headers: cors, json: {} }));
+            await page.route('**/usuarios/conta', route => route.fulfill({ headers: cors, json: { id, nome: 'Ana', sobrenome: 'Silva', email: 'ana@example.com', telefone: '11912345678' } }));
             for (const path of paths) {
                 await page.goto(path);
                 await page.getByRole('button', { name: 'Meus Dados' }).first().click();
                 const dialog = page.getByRole('dialog', { name: 'Meu Perfil' });
+                await expect(dialog.getByText('Ana Silva')).toBeVisible();
+                await expect(dialog.getByText('ana@example.com')).toBeVisible();
+                await expect(dialog.getByText('(11) 91234-5678')).toBeVisible();
+                await expect(dialog.locator('input:not([type="password"])')).toHaveCount(0);
                 await expect(dialog.getByLabel('Senha atual')).toBeVisible();
                 await expect(dialog.getByRole('tab', { name: 'Meus dados' })).toHaveCount(0);
                 await expect(dialog.getByRole('button', { name: 'Sair da conta' })).toBeVisible();

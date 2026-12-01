@@ -1,6 +1,8 @@
 package br.com.ecodogpark.backend.controller;
 
 import br.com.ecodogpark.backend.dto.UsuarioDTO.ClienteResponse;
+import br.com.ecodogpark.backend.config.JWTUserData;
+import br.com.ecodogpark.backend.dto.TutorDTO.request.AtualizarSenhaRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -19,6 +21,7 @@ import java.util.UUID;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @Tag(name = "Requisições usuários", description = "Endpoints para cadastro e gestão de tutores, monitores e administradores")
@@ -30,6 +33,34 @@ public class UsuarioController {
 
     public UsuarioController(UsuarioService usuarioService) {
         this.usuarioService = usuarioService;
+    }
+
+    @Operation(summary = "Consultar a própria conta", description = "Retorna os dados cadastrados do monitor ou administrador autenticado.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Dados da conta retornados com sucesso"),
+            @ApiResponse(responseCode = "401", description = "Usuário não autenticado"),
+            @ApiResponse(responseCode = "403", description = "Perfil não autorizado")
+    })
+    @PreAuthorize("hasAnyRole('MONITOR', 'ADMINISTRADOR')")
+    @GetMapping("/conta")
+    public ResponseEntity<FuncionarioResponse> minhaConta(@Parameter(hidden = true) @AuthenticationPrincipal JWTUserData usuario) {
+        return ResponseEntity.ok(usuarioService.buscarPropriaConta(usuario.userId()));
+    }
+
+    @Operation(summary = "Atualizar a própria senha", description = "Atualiza a senha do monitor ou administrador autenticado mediante confirmação da senha atual.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Senha atualizada com sucesso"),
+            @ApiResponse(responseCode = "400", description = "Dados inválidos"),
+            @ApiResponse(responseCode = "401", description = "Usuário não autenticado"),
+            @ApiResponse(responseCode = "403", description = "Perfil não autorizado"),
+            @ApiResponse(responseCode = "422", description = "Senha atual incorreta")
+    })
+    @PreAuthorize("hasAnyRole('MONITOR', 'ADMINISTRADOR')")
+    @PatchMapping("/conta/senha")
+    public ResponseEntity<Void> atualizarMinhaSenha(@Parameter(hidden = true) @AuthenticationPrincipal JWTUserData usuario,
+                                                   @Valid @RequestBody AtualizarSenhaRequest request) {
+        usuarioService.atualizarPropriaSenha(usuario.userId(), request);
+        return ResponseEntity.noContent().build();
     }
 
     @Operation(summary = "Listar clientes", description = "Lista os tutores, seus Pets e respectivos contratos, incluindo informações de diárias e dias da semana contratados.")

@@ -41,6 +41,14 @@ for (const [device, width] of [['desktop', 1440], ['mobile', 390]]) {
         await expect(checkIn).toBeFocused();
 
         await page.goto('/monitor/atividades');
+        const activities = page.locator('[data-design-name="Atividades"]');
+        await expect(activities.getByText('Passeio', { exact: true }).first()).toBeVisible();
+        const activityContents = await activities.innerText();
+        await page.getByRole('button', { name: 'Meus Dados' }).first().click();
+        await expect(page.getByRole('dialog', { name: 'Meu Perfil' })).toBeVisible();
+        expect(await activities.innerText()).toBe(activityContents);
+        await page.keyboard.press('Escape');
+        expect(await activities.innerText()).toBe(activityContents);
         const details = page.getByRole('button', { name: 'Detalhes • Mel' });
         await details.focus();
         await page.keyboard.press('Enter');

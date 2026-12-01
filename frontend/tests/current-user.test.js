@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { loadCurrentUser, updateCurrentTutor, updateTutorPassword } from '../src/models/current-user';
+import { loadCurrentUser, updateCurrentTutor, updateCurrentUserPassword } from '../src/models/current-user';
 
 const id = '550e8400-e29b-41d4-a716-446655440000';
 const base = 'http://localhost:8080';
@@ -11,8 +11,8 @@ const response = (body, status = 200) => new Response(JSON.stringify(body), { st
 describe('Meu perfil', () => {
     it.each([
         ['TUTOR', `/tutores/conta/${id}`, tutor],
-        ['MONITOR', `/usuarios/monitores/${id}`, { id, nome: 'Ana', sobrenome: 'Silva' }],
-        ['ADMINISTRADOR', `/usuarios/administradores/${id}`, { id, nome: 'Ana', sobrenome: 'Silva' }],
+        ['MONITOR', '/usuarios/conta', { id, nome: 'Ana', sobrenome: 'Silva' }],
+        ['ADMINISTRADOR', '/usuarios/conta', { id, nome: 'Ana', sobrenome: 'Silva' }],
     ])('consulta dados do perfil %s com autenticação', async (role, path, result) => {
         const auth = session(role), request = vi.fn().mockResolvedValue(response(result));
         expect(await loadCurrentUser(base, auth, undefined, request)).toMatchObject({ nome: 'Ana', sobrenome: 'Silva' });
@@ -45,13 +45,19 @@ describe('Meu perfil', () => {
     it('atualiza senha do tutor sem enviar confirmação e trata senha atual incorreta', async () => {
         const auth = session('TUTOR'), fields = { senhaAtual: 'antiga', novaSenha: 'NovaSenha123', confirmacao: 'NovaSenha123' };
         const request = vi.fn().mockResolvedValueOnce(new Response(null, { status: 204 })).mockResolvedValueOnce(response({}, 422));
-        await updateTutorPassword(base, auth, fields, undefined, request);
+        await updateCurrentUserPassword(base, auth, fields, undefined, request);
         expect(request.mock.calls[0][0]).toBe(`${base}/tutores/conta/${id}/senha`);
         expect(request.mock.calls[0][1].method).toBe('PATCH');
         expect(JSON.parse(request.mock.calls[0][1].body)).toEqual({ senhaAtual: 'antiga', novaSenha: 'NovaSenha123' });
-        await expect(updateTutorPassword(base, auth, fields, undefined, request)).rejects.toThrow('Senha atual incorreta.');
-        await expect(updateTutorPassword(base, session('ADMINISTRADOR'), fields, undefined, request)).rejects.toThrow('indisponível');
-        await expect(updateTutorPassword(base, auth, { ...fields, confirmacao: 'outra' }, undefined, request)).rejects.toThrow('confirmação');
+        await expect(updateCurrentUserPassword(base, auth, fields, undefined, request)).rejects.toThrow('Senha atual incorreta.');
+        await expect(updateCurrentUserPassword(base, auth, { ...fields, confirmacao: 'outra' }, undefined, request)).rejects.toThrow('confirmação');
         expect(request).toHaveBeenCalledTimes(2);
+    });
+    it.each(['MONITOR', 'ADMINISTRADOR'])('atualiza somente a senha da conta autenticada: %s', async role => {
+        const auth = session(role), request = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+        await updateCurrentUserPassword(base, auth, { senhaAtual: 'antiga', novaSenha: 'NovaSenha123', confirmacao: 'NovaSenha123' }, undefined, request);
+        expect(request.mock.calls[0][0]).toBe(`${base}/usuarios/conta/senha`);
+        expect(request.mock.calls[0][1].headers.Authorization).toBe(`Bearer ${auth.token}`);
+        expect(JSON.parse(request.mock.calls[0][1].body)).toEqual({ senhaAtual: 'antiga', novaSenha: 'NovaSenha123' });
     });
 });

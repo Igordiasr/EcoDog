@@ -29,18 +29,17 @@ test('tutor consulta CEP e salva o próprio endereço', async ({ page }) => {
     expect(saved.endereco).toEqual({ cep: '01310100', rua: 'Avenida Paulista', numero: '123', complemento: '', bairro: 'Bela Vista', cidade: 'São Paulo' });
 });
 
-test('informa quando o backend bloqueia a consulta do monitor', async ({ page }) => {
+test('monitor acessa somente segurança mesmo quando a consulta de perfil é bloqueada', async ({ page }) => {
     await login(page, 'MONITOR');
-    await page.route(`**/usuarios/monitores/${id}`, route => route.fulfill({ status: 403, headers: cors, json: {} }));
+    await page.route('**/usuarios/conta', route => route.fulfill({ status: 403, headers: cors, json: {} }));
     await page.goto('/monitor/check-in');
     await page.getByRole('button', { name: 'Meus Dados' }).first().click();
-    await expect(page.getByText('A consulta de perfil do monitor não está liberada pelo backend.')).toBeVisible();
-    await expect(page.getByLabel('Celular com DDD')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Salvar alterações' })).toBeDisabled();
+    await expect(page.getByText('A consulta de perfil do monitor não está liberada pelo backend.')).toHaveCount(0);
+    await expect(page.getByLabel('Celular com DDD')).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: 'Meus dados' })).toHaveCount(0);
     await expect(page.getByLabel('CEP', { exact: true })).toHaveCount(0);
-    await page.getByRole('tab', { name: 'Segurança' }).click();
     await expect(page.getByLabel('Senha atual')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Atualizar senha' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Atualizar senha' })).toBeEnabled();
 });
 
 test('permite preencher endereço manualmente quando o CEP não é encontrado', async ({ page }) => {
@@ -62,20 +61,62 @@ test('permite preencher endereço manualmente quando o CEP não é encontrado', 
     expect(saved.endereco.rua).toBe('Rua manual');
 });
 
-test('administrador consulta dados sem oferecer edição incompatível', async ({ page }) => {
+test('administrador acessa somente segurança sem oferecer edição incompatível', async ({ page }) => {
     await login(page, 'ADMINISTRADOR');
-    await page.route(`**/usuarios/administradores/${id}`, route => route.fulfill({ status: 200, headers: cors, json: { id, nome: 'Ana', sobrenome: 'Silva', email: 'ana@example.com', telefone: '11912345678' } }));
+    await page.route('**/usuarios/conta', route => route.fulfill({ status: 200, headers: cors, json: { id, nome: 'Ana', sobrenome: 'Silva', email: 'ana@example.com', telefone: '11912345678' } }));
     await page.goto('/admin/planos');
     await page.getByRole('button', { name: 'Meus Dados' }).first().click();
-    await expect(page.getByText('ana@example.com')).toBeVisible();
-    await expect(page.getByLabel('Celular com DDD')).toHaveValue('(11) 91234-5678');
-    await expect(page.getByText('A alteração de telefone ainda não está disponível para este acesso no backend. Nenhuma alteração será salva.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Salvar alterações' })).toBeDisabled();
+    await expect(page.getByText('ana@example.com')).toHaveCount(0);
+    await expect(page.getByLabel('Celular com DDD')).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: 'Meus dados' })).toHaveCount(0);
     await expect(page.getByLabel('CEP', { exact: true })).toHaveCount(0);
-    await page.getByRole('tab', { name: 'Segurança' }).click();
     await expect(page.getByLabel('Senha atual')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Atualizar senha' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Atualizar senha' })).toBeEnabled();
 });
+
+for (const [role, path] of [['MONITOR', '/monitor/check-in'], ['ADMINISTRADOR', '/admin/planos']]) {
+    test(`${role} altera a própria senha`, async ({ page }) => {
+        await login(page, role);
+        let saved;
+        await page.route('**/usuarios/conta/senha', route => {
+            if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+            saved = route.request().postDataJSON();
+            return route.fulfill({ status: 204, headers: cors });
+        });
+        await page.goto(path);
+        await page.getByRole('button', { name: 'Meus Dados' }).first().click();
+        await page.getByLabel('Senha atual').fill('senhaantiga');
+        await page.getByLabel('Nova senha', { exact: true }).fill('NovaSenha123');
+        await page.getByLabel('Confirmar nova senha').fill('NovaSenha123');
+        await page.getByRole('button', { name: 'Atualizar senha' }).click();
+        await expect(page.getByText('Senha atualizada com sucesso.')).toBeVisible();
+        await expect(page.getByLabel('Senha atual')).toHaveValue('');
+        expect(saved).toEqual({ senhaAtual: 'senhaantiga', novaSenha: 'NovaSenha123' });
+    });
+}
+
+for (const [role, paths] of [
+    ['MONITOR', ['/monitor/check-in', '/monitor/atividades', `/monitor/feed?pet=${id}`]],
+    ['ADMINISTRADOR', ['/admin', '/admin/calendario', '/admin/usuarios', '/admin/clientes', '/admin/planos']],
+]) {
+    for (const [device, width] of [['desktop', 1440], ['mobile', 390]]) {
+        test(`${role} acessa segurança em todas as telas no ${device}`, async ({ page }) => {
+            await page.setViewportSize({ width, height: 900 });
+            await login(page, role);
+            await page.route(url => url.port === '8080', route => route.fulfill({ status: 500, headers: cors, json: {} }));
+            for (const path of paths) {
+                await page.goto(path);
+                await page.getByRole('button', { name: 'Meus Dados' }).first().click();
+                const dialog = page.getByRole('dialog', { name: 'Meu Perfil' });
+                await expect(dialog.getByLabel('Senha atual')).toBeVisible();
+                await expect(dialog.getByRole('tab', { name: 'Meus dados' })).toHaveCount(0);
+                await expect(dialog.getByRole('button', { name: 'Sair da conta' })).toBeVisible();
+                await page.keyboard.press('Escape');
+                await expect(dialog).toHaveCount(0);
+            }
+        });
+    }
+}
 
 test('tutor altera senha pela aba Segurança', async ({ page }) => {
     await login(page, 'TUTOR');

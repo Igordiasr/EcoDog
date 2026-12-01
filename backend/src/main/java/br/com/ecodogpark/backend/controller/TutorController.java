@@ -64,9 +64,14 @@ public class  TutorController {
             @ApiResponse(responseCode = "404", description = "Tutor não encontrado"),
             @ApiResponse(responseCode = "422", description = "Senha atual incorreta")
     })
+    @PreAuthorize("hasRole('TUTOR')")
     @PatchMapping("conta/{idTutor}/senha")
     public ResponseEntity<Void> atualizarSenha(@PathVariable UUID idTutor,
-                                               @RequestBody @Valid AtualizarSenhaRequest request) {
+                                               @RequestBody @Valid AtualizarSenhaRequest request,
+                                               @Parameter(hidden = true) @AuthenticationPrincipal JWTUserData usuario) {
+        if (usuario == null || !idTutor.equals(usuario.userId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Acesso permitido apenas ao próprio tutor");
+        }
         tutorService.atualizarSenha(idTutor, request);
 
         return ResponseEntity.noContent().build();

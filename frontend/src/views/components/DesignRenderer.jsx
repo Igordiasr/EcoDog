@@ -5,7 +5,7 @@ import { content, nodes, fieldKey } from '../design/types';
 import { Field } from './Field';
 import { ArrowIcon, arrowText } from './ArrowIcon';
 import { calendarDay } from '../design/calendar';
-import { bookingDate, weekdayForDate, recurringBookingDates } from '../design/booking';
+import { bookingDate, weekdayForDate, recurringBookingDates, isBookingWeekendBlocked } from '../design/booking';
 import { BookingDates } from './BookingDates';
 import { BookingCartSummary } from './BookingCart';
 import { formatMoney } from '../../viewmodels/booking-cart';
@@ -73,6 +73,17 @@ export function DesignRenderer({ node, ancestors = [], root = false, inert = fal
     if (parentIsHeader && childNodes.some(n => n.name === 'Botão Cadastrar') && childNodes.some(n => n.name === 'Botão Entrar'))
         className += ' header-actions';
     const props = { className, 'data-design-id': node.id, 'data-design-name': name };
+    if (name === 'Booking service selector') return <div {...props}>
+        {ctx.availabilityError && <p role="alert">{ctx.availabilityError}</p>}
+        {ctx.service === 'Hotel' && <p>Selecione o início e o fim da estadia. Para escolher outro período, selecione uma nova data.</p>}
+        {ctx.serviceOptions.length > 1 && <label>Serviço disponível
+            <select className="design-input" value={ctx.selectedBookingService?.id || ''} onChange={event => ctx.setBookingServiceId(event.target.value)}>
+                <option value="">Selecione um serviço</option>
+                {ctx.serviceOptions.map(service => <option key={service.id} value={service.id}>{service.nome} — {formatMoney(Math.round(service.valor * 100))}</option>)}
+            </select>
+        </label>}
+        {ctx.service === 'Creche' && ctx.selectedDates.length > 0 && <p>Início do plano: {ctx.selectedDates[0].split('-').reverse().join('/')}. Os dias marcados representam a frequência semanal; o pedido de plano não reserva automaticamente as datas.</p>}
+    </div>;
     if (node.monitorObservationHistory) {
         const history = ctx.monitorObservations;
         return <section {...props} aria-label="Observações registradas"><h3>Observações registradas</h3>
@@ -120,7 +131,8 @@ export function DesignRenderer({ node, ancestors = [], root = false, inert = fal
     if (node.bookingPet) {
         const pet = node.bookingPet;
         const selected = ctx.pets.includes(String(pet.idPet));
-        return <button {...props} type="button" aria-label={pet.nome} aria-pressed={selected} onClick={() => ctx.action(`Booking pet ${pet.idPet}`, node, ancestors)}>{node.children?.map((child, index) => typeof child === 'string' ? child : <DesignRenderer key={child.id || index} node={child} ancestors={[...ancestors, node]} inert/>)}</button>;
+        const unavailable = Object.hasOwn(pet, 'statusAdaptacao') && pet.statusAdaptacao !== true;
+        return <button {...props} type="button" aria-label={pet.nome} aria-pressed={selected} disabled={unavailable} title={unavailable ? 'Pet sem adaptação aprovada.' : undefined} onClick={() => ctx.action(`Booking pet ${pet.idPet}`, node, ancestors)}>{node.children?.map((child, index) => typeof child === 'string' ? child : <DesignRenderer key={child.id || index} node={child} ancestors={[...ancestors, node]} inert/>)}{unavailable && <span>Adaptação pendente</span>}</button>;
     }
     if (node.viewPetDiary) return <button {...props} type="button" aria-label="Ver diário" onClick={() => ctx.action('Ver diário', node, ancestors)}>{node.children?.map((child, index) => typeof child === 'string' ? child : <DesignRenderer key={child.id || index} node={child} ancestors={[...ancestors, node]} inert/>)}</button>;
     if (node.onDeletePet) return <button {...props} type="button" aria-label={`Excluir ${node.deletePetName}`} disabled={node.deletePetBusy} onClick={node.onDeletePet}>{node.children?.map((child, index) => typeof child === 'string' ? child : <DesignRenderer key={child.id || index} node={child} ancestors={[...ancestors, node]} inert/>)}</button>;
@@ -298,8 +310,8 @@ export function DesignRenderer({ node, ancestors = [], root = false, inert = fal
     const renderChildren = (locked = inert) => node.children?.map((child, i) => recurse(child, i, locked));
     if (!inert && ctx.screen === 'TL03' && name === 'Valor previsto')
         return <div {...props}>{childNodes.filter(child => child.name !== 'Valor linha').map((child, index) => recurse(child, index))}</div>;
-    if (!inert && ctx.modal && /^Legal!?$/.test(value) && isLeaf(node))
-        return <button {...props} type="button" className={`${className} design-button`} onClick={() => ctx.action('Legal!', node, ancestors)}>{value}</button>;
+    if (!inert && ctx.modal && /^Legal!?$/.test(value) && (isLeaf(node) || childNodes.length === 1))
+        return <button {...props} type="button" className={`${className} design-button`} onClick={() => ctx.action('Legal!', node, ancestors)}>{isLeaf(node) ? value : renderChildren(true)}</button>;
     if (!inert && bookingContext && ctx.screen === 'TL03' && isLeaf(node) && value === 'Cancelar')
         return <button {...props} type="button" className={`${className} design-button`} onClick={() => ctx.action('Cancelar', node, ancestors)}>{value}</button>;
     if (/EcoMigo • Acesso/.test(name) && !inert)
@@ -314,24 +326,33 @@ export function DesignRenderer({ node, ancestors = [], root = false, inert = fal
     if (!inert && dayCell) {
         const day = parseInt(value);
         const unavailable = node.bookingUnavailable !== undefined ? node.bookingUnavailable : bookingContext ? calendarDay(node)?.unavailable === true : /#d|#c|#f2/.test(className) && !/var\(--/.test(className);
-        const blockedSunday = bookingContext && ctx.service === 'Creche' && weekdayForDate(bookingDate(day, ctx.monthOffset)) === 0;
-        const selected = !unavailable && !blockedSunday && (bookingContext ? ctx.selectedDates.includes(bookingDate(day, ctx.monthOffset)) : day === ctx.day);
-        const frequencyLimit = bookingContext && ctx.service === 'Creche' && ctx.crecheWeekdays.length === 6 && !ctx.crecheWeekdays.includes(weekdayForDate(bookingDate(day, ctx.monthOffset)));
-        return <button {...props} type="button" className={`${className.replace(/bg-\[[^\]]+\]/g, '')} calendar-day ${selected ? 'calendar-selected' : ''}`} aria-label={`${day}, ${unavailable || blockedSunday ? 'indisponível' : selected ? 'selecionado' : frequencyLimit ? 'limite de frequência' : 'disponível'}`} aria-description={bookingContext ? `${blockedSunday ? 'Domingos não estão disponíveis para Creche. ' : ''}${ctx.bookingIntegrated ? 'Disponibilidade consultada no sistema.' : 'Disponibilidade apenas para seleção ilustrativa. Vagas reais não foram consultadas.'}` : undefined} aria-pressed={selected} disabled={unavailable || blockedSunday || frequencyLimit} onClick={() => ctx.action(`Dia ${day}`, node, ancestors)}>{day}{selected && <span aria-hidden="true"> ✓</span>}</button>;
+        const blockedWeekend = bookingContext && isBookingWeekendBlocked(bookingDate(day, ctx.monthOffset), ctx.service);
+        const selected = bookingContext ? ctx.selectedDates.includes(bookingDate(day, ctx.monthOffset)) : day === ctx.day;
+        const frequencyLimit = bookingContext && ctx.service === 'Creche' && ctx.crecheWeekdays.length === 5 && !ctx.crecheWeekdays.includes(weekdayForDate(bookingDate(day, ctx.monthOffset)));
+        const disabled = unavailable || blockedWeekend || frequencyLimit;
+        const bookedNames = node.bookingConflictNames || [];
+        const pending = bookingContext && node.bookingPending && !blockedWeekend && !bookedNames.length;
+        const stateClass = bookingContext ? pending ? 'booking-day-pending' : disabled ? 'booking-day-unavailable' : 'booking-day-available' : '';
+        const status = bookedNames.length ? `já agendado para ${bookedNames.join(', ')}${selected ? ', selecionado' : ''}` : pending ? node.bookingLookupError ? 'consulta indisponível' : 'consultando' : disabled ? selected ? 'indisponível, selecionado' : 'indisponível' : selected ? 'selecionado' : 'disponível';
+        const description = bookedNames.length ? `Já existe agendamento para ${bookedNames.join(', ')} nesta data.` : blockedWeekend ? 'Fins de semana estão disponíveis apenas para Hotel.' : pending ? node.bookingLookupError ? 'Não foi possível consultar os agendamentos dos pets.' : 'Consultando disponibilidade.' : ctx.bookingIntegrated ? 'Disponibilidade consultada no sistema.' : 'Disponibilidade apenas para seleção ilustrativa. Vagas reais não foram consultadas.';
+        return <button {...props} type="button" className={`${className.replace(/bg-\[[^\]]+\]/g, '')} calendar-day ${stateClass} ${selected ? 'calendar-selected' : ''}`} aria-label={`${day}, ${status}`} aria-description={bookingContext ? description : undefined} title={bookedNames.length ? description : undefined} aria-pressed={selected} disabled={disabled} onClick={() => ctx.action(`Dia ${day}`, node, ancestors)}>{day}{selected && <span aria-hidden="true"> ✓</span>}</button>;
     }
     if (!inert && bookingContext && ctx.service === 'Creche' && name === 'Dia da semana') {
         const weekday = parent ? nodes(parent).findIndex(child => child.id === node.id) : -1;
         const selected = ctx.crecheWeekdays.includes(weekday);
         const calendar = ancestors.findLast(ancestor => ancestor.name === 'Calendário de agosto');
-        const disabled = weekday === 0 || !selected && (ctx.crecheWeekdays.length === 6 || !recurringBookingDates(calendar, [weekday], ctx.monthOffset).length);
+        const disabled = weekday === 0 || weekday === 6 || !selected && (ctx.crecheWeekdays.length === 5 || !recurringBookingDates(calendar, [weekday], ctx.monthOffset).length);
         const title = value.charAt(0) + value.slice(1).toLocaleLowerCase('pt-BR');
         return <button {...props} type="button" className={`${className} calendar-weekday${selected ? ' creche-weekday-selected' : ''}`} aria-label={`Selecionar ${['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'][weekday]}`} aria-pressed={selected} disabled={disabled} onClick={() => ctx.action(`Semana ${weekday}`, node, ancestors)}>{title}{selected && ' ✓'}</button>;
     }
     const serviceLabel = value.replace(/^[○●✓]\s*/, '').trim();
     if (!inert && !isLeaf(node) && (name === 'Serviço' || /^[○●]\s/.test(name)) && ['Creche', 'Hotel', 'DayUse'].includes(serviceLabel))
         return <button {...props} type="button" className={`${className.replace(/bg-\[[^\]]+\]/g, '')} service-option ${ctx.service === serviceLabel ? 'service-selected' : ''}`} aria-label={serviceLabel} aria-pressed={ctx.service === serviceLabel} onClick={() => ctx.action(serviceLabel, node, ancestors)}>{ctx.mobile ? `${ctx.service === serviceLabel ? '●' : '○'}  ${serviceLabel}` : `${ctx.service === serviceLabel ? '✓ ' : ''}${serviceLabel}`}</button>;
-    if (!inert && !isLeaf(node) && (/Selecionar todos/.test(name) || /^☐\s+Todos os pets/.test(name)))
-        return <button {...props} type="button" className={`${className} design-button`} aria-label="Todos os pets" aria-pressed={ctx.pets.length > 0 && ctx.pets.length === (ctx.bookingIntegrated ? ctx.bookingPetList.length : 3)} onClick={() => ctx.action('Todos os pets', node, ancestors)}><span className={ctx.screen === 'TL03' ? 'pets-all-checkbox' : undefined} aria-hidden="true">{ctx.pets.length > 0 && ctx.pets.length === (ctx.bookingIntegrated ? ctx.bookingPetList.length : 3) ? '☑' : '☐'}</span><span>Todos os pets</span></button>;
+    if (!inert && !isLeaf(node) && (/Selecionar todos/.test(name) || /^☐\s+Todos os pets/.test(name))) {
+        const eligible = ctx.bookingIntegrated ? ctx.bookingPetList.filter(pet => !Object.hasOwn(pet, 'statusAdaptacao') || pet.statusAdaptacao === true).length : 3;
+        const allSelected = ctx.pets.length > 0 && ctx.pets.length === eligible;
+        return <button {...props} type="button" className={`${className} design-button`} aria-label="Todos os pets" aria-pressed={allSelected} disabled={ctx.bookingIntegrated && !eligible} onClick={() => ctx.action('Todos os pets', node, ancestors)}><span className={ctx.screen === 'TL03' ? 'pets-all-checkbox' : undefined} aria-hidden="true">{allSelected ? '☑' : '☐'}</span><span>Todos os pets</span></button>;
+    }
     if (!inert && !isLeaf(node) && /^(Thor|Mel|Luke) · selecionado$/.test(name)) {
         const pet = name.split(' · ')[0];
         const selected = ctx.pets.includes(pet);

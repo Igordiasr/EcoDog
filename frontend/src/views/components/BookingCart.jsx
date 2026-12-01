@@ -16,11 +16,12 @@ export function BookingCartItems({ cart, removeDate }) {
 export function BookingCartSummary({ cart, service, frequency, removeDate }) {
     const dates = cart.dates || cart.items.flatMap(item => item.kind === 'daily' ? [item.date] : []);
     return <div className="booking-cart-summary" aria-live="polite">
-    <dl className="booking-summary-field booking-summary-total"><dt>Valor Total</dt><dd data-booking-total data-design-name="Montante">{cart.pending ? 'Aguardando orçamento' : formatMoney(cart.totalCents)}</dd></dl>
+    <dl className="booking-summary-field booking-summary-total"><dt>Valor Total</dt><dd data-booking-total data-design-name="Montante">{cart.error ? 'Orçamento indisponível' : cart.pending ? 'Aguardando orçamento' : formatMoney(cart.totalCents)}</dd></dl>
+    {cart.error && <p role="status">{cart.error}</p>}
     <div className="booking-summary-information-scroll" role="region" aria-label="Informações do agendamento" tabIndex={0} onKeyDown={horizontalScrollKeys}>
       <dl className="booking-summary-information">
         <div className="booking-summary-field"><dt>Pets selecionados</dt><dd data-booking-pet-count>{cart.petCount}</dd></div>
-        <div className="booking-summary-field"><dt>{service === 'Creche' ? 'Frequência semanal' : `Datas selecionadas (${dates.length})`}</dt><dd>{service === 'Creche' ? `${frequency} ${frequency === 1 ? 'vez' : 'vezes'} por semana` : <BookingDates dates={dates} removeDate={removeDate}/>}</dd></div>
+        <div className={`booking-summary-field${service !== 'Creche' ? ' booking-summary-dates' : ''}`}><dt>{service === 'Creche' ? 'Frequência semanal' : `Datas selecionadas (${dates.length})`}</dt><dd>{service === 'Creche' ? `${frequency} ${frequency === 1 ? 'vez' : 'vezes'} por semana` : <BookingDates dates={dates} removeDate={service === 'DayUse' ? removeDate : undefined}/>}</dd></div>
         <div className="booking-summary-field"><dt>Valor por pet</dt><dd data-booking-subtotal>{cart.pending ? '—' : formatMoney(cart.subtotalPerPetCents)}</dd></div>
       </dl>
     </div>

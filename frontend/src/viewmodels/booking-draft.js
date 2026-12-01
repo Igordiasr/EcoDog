@@ -26,7 +26,7 @@ function validDraft(value, now) {
         && typeof draft.createdAt === 'number' && now >= draft.createdAt && now - draft.createdAt < bookingDraftLifetime
         && ['Creche', 'Hotel', 'DayUse'].includes(draft.service)
         && Array.isArray(draft.dates) && draft.dates.every(validDate) && new Set(draft.dates).size === draft.dates.length
-        && Array.isArray(draft.weekdays) && draft.weekdays.length <= 6 && draft.weekdays.every(day => Number.isInteger(day) && day >= 1 && day <= 6) && new Set(draft.weekdays).size === draft.weekdays.length
+        && Array.isArray(draft.weekdays) && draft.weekdays.length <= 5 && draft.weekdays.every(day => Number.isInteger(day) && day >= 1 && day <= 5) && new Set(draft.weekdays).size === draft.weekdays.length
         && Number.isSafeInteger(draft.monthOffset) && Number.isFinite(new Date(2026, 7 + draft.monthOffset, 1).getTime());
 }
 export function clearBookingDraft(token, storage = browserStorage()) {

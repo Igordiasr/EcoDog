@@ -99,7 +99,8 @@ export async function requestJson(baseUrl, path, options = {}, signal, request) 
       ? 'Resposta inesperada do sistema.' : messageForStatus(response.status));
   }
   if (response.status < 200 || response.status >= 300) {
-    throw new HttpError(response.status, messageForStatus(response.status), errorFields(body));
+    const mappedMessage = options.mapError?.(response.status, body);
+    throw new HttpError(response.status, mappedMessage || messageForStatus(response.status), errorFields(body));
   }
   return body;
 }

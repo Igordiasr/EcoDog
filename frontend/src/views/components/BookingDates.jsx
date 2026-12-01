@@ -1,11 +1,16 @@
-import { Fragment } from 'react';
 import { formatBookingDates } from '../design/booking';
-import { horizontalScrollKeys } from './horizontalScroll';
 export function BookingDates({ dates, service, removeDate }) {
-    return <div className={`booking-dates-scroll${removeDate ? ' booking-dates-editable' : ''}`} role="region" aria-label="Datas do agendamento" tabIndex={0} onKeyDown={horizontalScrollKeys}>
-    {dates.length ? [...dates].sort().map((date, index) => <Fragment key={date}>
-      {index > 0 && ' · '}<span className="booking-date"><span className="booking-date-label">{formatBookingDates([date])}</span>{removeDate && <button type="button" className="booking-cart-remove" aria-label={`Remover ${date} do carrinho`} onClick={() => removeDate(date)}>×</button>}</span>
-    </Fragment>) : 'Nenhuma data selecionada'}
-    {service && ` • ${service}`}
-  </div>;
+    const years = new Set(dates.map(date => date.slice(0, 4)));
+    return <div className="booking-dates-frame">
+      {dates.length ? <div className="tutor-plan-dates booking-dates-list" role="list" aria-label="Datas do agendamento">
+        {[...dates].sort().map(date => {
+            const [year, month, day] = date.split('-');
+            return <span key={date} className={`tutor-plan-date booking-date${removeDate ? ' booking-date-editable' : ''}`} role="listitem">
+              <time dateTime={date} aria-label={`${formatBookingDates([date])} de ${year}`}>{Number(day)}/{Number(month)}{years.size > 1 && `/${year}`}</time>
+              {removeDate && <button type="button" className="booking-date-remove" aria-label={`Remover ${date} do carrinho`} onClick={() => removeDate(date)}>×</button>}
+            </span>;
+        })}
+      </div> : <span>Nenhuma data selecionada</span>}
+      {service && <span> • {service}</span>}
+    </div>;
 }

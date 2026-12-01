@@ -8,13 +8,13 @@ import { isCarousel, rotateCarousel, updateCarouselIndicators } from '../design/
 import { calendarDay, calendarForMonth, currentBookingMonthOffset, navigateBookingMonth, isPastBookingDate } from '../design/calendar';
 import { MyProfile } from './AccountPages';
 import { categoryForService, loadActiveServices, loadBookingAvailability } from '../../api/booking-availability';
-import { bookingDate, bookingMonth, selectionForService, toggleBookingDate, validBookingSelection, recurringBookingDates, toggleCrecheWeekday, weekdayForDate, weekdaysForDates } from '../design/booking';
+import { bookingDate, bookingMonth, toggleBookingDate, validBookingSelection, recurringBookingDates, toggleCrecheWeekday, weekdayForDate, isBookingWeekendBlocked } from '../design/booking';
 import { buildBookingCart } from '../../viewmodels/booking-cart';
 import { createPetDraft } from '../../viewmodels/pet-draft';
 import { registerTutorPet } from '../../models/pet-registration';
 import { loadTutorPetDetails, petEditForm } from '../../models/tutor-pets';
 import { loadCurrentUserName } from '../../models/current-user';
-import { availableBookingDates, bookingPets, bookingBudget, matchingBookingService, saveTutorBooking } from '../../api/tutor-booking';
+import { availableBookingDates, bookingPets, bookingBudget, bookingServiceOptions, saveTutorBooking, bookingExistingAppointments, selectedPetAppointments } from '../../api/tutor-booking';
 import { validatePetForm, validatePetPhoto } from '../../models/pet-validation';
 import { unconfiguredHolidayCalendar } from '../../models/holidays';
 import { clearBookingDraft, draftDatesForCalendar, markBookingDraftReady, readBookingDraft, saveBookingDraft } from '../../viewmodels/booking-draft';
@@ -126,37 +126,61 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
     const [availability, setAvailability] = useState(null);
     const [availabilityError, setAvailabilityError] = useState('');
     const [bookingPetList, setBookingPetList] = useState([]);
+    const [bookingAppointments, setBookingAppointments] = useState(null);
+    const [detectedPetConflicts, setDetectedPetConflicts] = useState([]);
     const [bookingServices, setBookingServices] = useState([]);
+    const [bookingServiceId, setBookingServiceId] = useState('');
     const [budgetState, setBudgetState] = useState(null);
     const [budgetError, setBudgetError] = useState('');
+    const [bookingConfirmation, setBookingConfirmation] = useState('');
     const bookingInFlight = useRef(false);
     const [bookingRefresh, setBookingRefresh] = useState(0);
-    const availabilityKey = `${service}:${monthOffset}:${pets.length}`;
+    const availabilityMonths = [...new Set([bookingMonth(monthOffset), ...(service === 'Creche' ? [] : selectedDates.map(date => date.slice(0, 7)))])].sort();
+    const availabilityKey = JSON.stringify([service, pets.length, availabilityMonths]);
     const bookingBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
+    const appointmentsKey = `${session?.token || ''}:${bookingRefresh}`;
+    const checkingPetAppointments = id === 'TL03' && !preview && pets.length > 0;
+    const appointmentsCurrent = bookingAppointments?.key === appointmentsKey ? bookingAppointments : null;
+    const appointmentsPending = checkingPetAppointments && (!appointmentsCurrent || !!appointmentsCurrent.error);
+    const bookedPetDates = selectedPetAppointments([...(appointmentsCurrent?.items || []), ...detectedPetConflicts], bookingPetList, pets);
+    const dateAvailable = date => !!availability && availability.key === availabilityKey && availability.available.has(date) && !appointmentsPending && !bookedPetDates.has(date);
     useEffect(() => {
         if (id !== 'TL03' || preview) return;
         const controller = new AbortController();
         setBookingPetList([]);
         setPets([]);
+        setDetectedPetConflicts([]);
         bookingPets(bookingBaseUrl, session, controller.signal).then(data => {
             if (!controller.signal.aborted) setBookingPetList(data);
         }).catch(error => { if (!controller.signal.aborted) setMessage(error.message); });
         return () => controller.abort();
     }, [id, preview, session?.token]);
     useEffect(() => {
+        if (id !== 'TL03' || preview || !session?.token) return;
+        const controller = new AbortController();
+        bookingExistingAppointments(bookingBaseUrl, session, controller.signal).then(items => {
+            if (!controller.signal.aborted) setBookingAppointments({ key: appointmentsKey, items });
+        }).catch(() => {
+            if (!controller.signal.aborted) setBookingAppointments({ key: appointmentsKey, error: true });
+        });
+        return () => controller.abort();
+    }, [id, preview, session?.token, bookingRefresh]);
+    useEffect(() => {
         if (!bookingScreen || preview)
             return;
         const controller = new AbortController();
-        const date = new Date(2026, 7 + monthOffset, 1);
         setAvailability(null);
         setAvailabilityError('');
         setBookingServices([]);
-        if (!service || id === 'TL03' && !pets.length) return;
+        if (!service) return;
         const category = categoryForService(service);
         Promise.all([
             id === 'TL09' ? Promise.resolve([]) : loadActiveServices(bookingBaseUrl, category, controller.signal, undefined, session?.token),
-            loadBookingAvailability(bookingBaseUrl, category, date.getFullYear(), date.getMonth() + 1, controller.signal, undefined, session?.token),
-        ]).then(([services, dates]) => {
+            Promise.all(availabilityMonths.map(month => {
+                const [year, number] = month.split('-').map(Number);
+                return loadBookingAvailability(bookingBaseUrl, category, year, number, controller.signal, undefined, session?.token);
+            })),
+        ]).then(([services, months]) => {
             if (controller.signal.aborted)
                 return;
             if (id !== 'TL09' && !services.length) {
@@ -164,12 +188,12 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
                 return;
             }
             setBookingServices(services);
-            const available = availableBookingDates(dates, id === 'TL09' ? 1 : pets.length);
+            const available = availableBookingDates(months.flat(), id === 'TL09' ? 1 : pets.length, new Date(), service);
             setAvailability({ key: availabilityKey, available });
         }).catch(() => { if (!controller.signal.aborted)
             setAvailabilityError('Não foi possível consultar a disponibilidade.'); });
         return () => controller.abort();
-    }, [id, bookingScreen, preview, service, monthOffset, pets.length, session?.token, bookingRefresh]);
+    }, [id, bookingScreen, preview, availabilityKey, session?.token, bookingRefresh]);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState(location.state?.message || '');
     const [activityIndex, setActivityIndex] = useState(0);
@@ -275,7 +299,8 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
         return () => controller.abort();
     }, [id, preview, editPetId, session?.token, session?.id, editPetAttempt]);
     const bookingReference = id === 'TL09' ? bookingDesign?.desktop : design?.desktop;
-    const bookingDates = service === 'Creche' ? recurringBookingDates(bookingReference, crecheWeekdays, monthOffset) : selectedDates;
+    const bookingDates = service === 'Creche' ? recurringBookingDates(bookingReference, crecheWeekdays, monthOffset).filter(date => preview || !isPastBookingDate(date)) : selectedDates;
+    const conflictingBookingDates = bookingDates.filter(date => bookedPetDates.has(date));
     useEffect(() => {
         const draft = applyingDraft.current;
         if (id !== 'TL03' || !design || !draft || service !== draft.service || monthOffset !== draft.monthOffset)
@@ -287,44 +312,52 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
         clearBookingDraft(draft.token);
         applyingDraft.current = null;
     }, [id, design, service, monthOffset, selectedDates, crecheWeekdays]);
-    const selectedBookingService = service ? matchingBookingService(bookingServices, categoryForService(service), crecheWeekdays.length) : null;
-    const budgetKey = JSON.stringify([session?.token, service, selectedBookingService?.id, pets, bookingDates]);
+    const serviceOptions = service ? bookingServiceOptions(bookingServices, categoryForService(service), crecheWeekdays.length) : [];
+    const selectedBookingService = serviceOptions.length === 1 ? serviceOptions[0] : serviceOptions.find(item => String(item.id) === bookingServiceId) || null;
+    const datesToCheck = service === 'Creche' ? bookingDates.slice(0, 1) : bookingDates;
+    const budgetKey = JSON.stringify([session?.token, service, selectedBookingService?.id, pets, bookingDates, crecheWeekdays]);
     useEffect(() => {
         if (id !== 'TL03' || preview) return;
         const controller = new AbortController();
         setBudgetState(null);
         setBudgetError('');
         if (!pets.length || !bookingDates.length) return;
+        if (appointmentsPending) {
+            if (appointmentsCurrent?.error) setBudgetError('Não foi possível consultar os agendamentos dos pets. Tente novamente.');
+            return;
+        }
+        if (conflictingBookingDates.length) {
+            setBudgetError('Uma ou mais datas selecionadas já possuem agendamento para os pets. Escolha outras datas.');
+            return;
+        }
         if (bookingDates.some(date => isPastBookingDate(date))) {
             setBudgetError('Remova as datas passadas antes de consultar o orçamento.');
             return;
         }
+        if (!availability || availability.key !== availabilityKey || datesToCheck.some(date => !dateAvailable(date))) {
+            if (availability?.key === availabilityKey && datesToCheck.some(date => !dateAvailable(date))) setBudgetError('Uma ou mais datas selecionadas estão indisponíveis. Escolha outras datas.');
+            return;
+        }
         if (!selectedBookingService) {
-            setBudgetError('Não há um serviço único no backend correspondente ao serviço e à frequência selecionados.');
+            setBudgetError(serviceOptions.length ? 'Selecione o serviço desejado.' : service === 'Creche' ? `Não há plano ativo para ${crecheWeekdays.length} ${crecheWeekdays.length === 1 ? 'dia' : 'dias'} por semana.` : 'Não há serviço diário ativo para esta categoria.');
             return;
         }
-        if (!availability || availability.key !== availabilityKey || bookingDates.some(date => !availability.available.has(date))) {
-            return;
-        }
-        bookingBudget(bookingBaseUrl, session, selectedBookingService, pets, bookingDates, controller.signal).then(data => {
+        bookingBudget(bookingBaseUrl, session, selectedBookingService, pets, bookingDates, controller.signal, undefined, crecheWeekdays).then(data => {
             if (!controller.signal.aborted) setBudgetState({ key: budgetKey, data });
         }).catch(error => { if (!controller.signal.aborted) setBudgetError(error.message); });
         return () => controller.abort();
-    }, [id, preview, budgetKey, availability]);
+    }, [id, preview, budgetKey, availability, availabilityKey, bookingAppointments, appointmentsKey, detectedPetConflicts]);
     const currentBudget = budgetState?.key === budgetKey ? budgetState.data : null;
-    useEffect(() => {
-        if (id === 'TL03' && !preview && budgetError) setMessage(budgetError);
-    }, [id, preview, budgetError]);
     const cart = id === 'TL03' && !preview ? {
         items: [], petCount: pets.length, totalCents: currentBudget ? Math.round(currentBudget.valorTotal * 100) : 0,
         subtotalPerPetCents: currentBudget && pets.length ? Math.round(currentBudget.valorTotal * 100 / pets.length) : 0,
         dates: currentBudget?.datasUtilizacao || bookingDates, pending: !currentBudget, error: budgetError,
     } : buildBookingCart({ service, dates: bookingDates, frequency: crecheWeekdays.length, month: bookingMonth(monthOffset), petCount: pets.length, holidays: holidayCalendar });
     const selectWeekday = (weekday) => {
-        if (weekday === 0)
+        if (weekday === 0 || weekday === 6)
             return;
-        if (!crecheWeekdays.includes(weekday) && crecheWeekdays.length === 6) {
-            setMessage('A Creche permite até seis dias da semana.');
+        if (!crecheWeekdays.includes(weekday) && crecheWeekdays.length === 5) {
+            setMessage('A Creche permite até cinco dias da semana.');
             return;
         }
         const next = toggleCrecheWeekday(crecheWeekdays, weekday);
@@ -446,7 +479,15 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
         }
         if (busy || integratedBooking && bookingInFlight.current || needsValidation && !validate(operation === 'savePet'))
             return;
-        if (operation === 'book' && ((!availability || availability.key !== availabilityKey || bookingDates.some(date => !availability.available.has(date))) || !integratedBooking && !validBookingSelection(design?.desktop, bookingDates, service) || service === 'Creche' && (!crecheWeekdays.length || crecheWeekdays.length > 6))) {
+        if (integratedBooking && appointmentsPending) {
+            setMessage(appointmentsCurrent?.error ? 'Não foi possível consultar os agendamentos dos pets. Tente novamente.' : 'Aguarde a consulta dos agendamentos dos pets.');
+            return;
+        }
+        if (integratedBooking && conflictingBookingDates.length) {
+            setMessage('Uma ou mais datas selecionadas já possuem agendamento para os pets. Escolha outras datas.');
+            return;
+        }
+        if (operation === 'book' && ((!availability || availability.key !== availabilityKey || datesToCheck.some(date => !dateAvailable(date))) || !validBookingSelection(design?.desktop, bookingDates, service) || service === 'Creche' && (!crecheWeekdays.length || crecheWeekdays.length > 5))) {
             setMessage('Selecione uma data disponível.');
             return;
         }
@@ -455,7 +496,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
             return;
         }
         if (integratedBooking && (!selectedBookingService || !currentBudget)) {
-            setMessage('Aguarde o orçamento do serviço selecionado antes de agendar.');
+            setMessage(budgetError || availabilityError || 'Aguarde o orçamento do serviço selecionado antes de agendar.');
             return;
         }
         if (integratedBooking) bookingInFlight.current = true;
@@ -468,13 +509,14 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
             // Only the creation form/draft is sent. Never attach unrelated pet names,
             // design targets or the prototype's day/service to another operation.
             const result = integratedBooking
-                ? await saveTutorBooking(bookingBaseUrl, session, selectedBookingService, pets, bookingDates)
+                ? await saveTutorBooking(bookingBaseUrl, session, selectedBookingService, pets, bookingDates, undefined, crecheWeekdays)
                 : operation === 'savePet' && id === 'TL06' && !dialog && !preview
                 ? await registerTutorPet(import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080', session, petDraft, petHealthCatalog.data, undefined, editPetId, editPet)
                 : await api.execute(operation, petDraft || (dialog ? dialogFields : fields));
             setMessage(result.message);
             if (operation === 'book') {
                 clearBookingDraft();
+                setBookingConfirmation(result.message);
                 await openDialog('confirmation');
                 setMessage(result.message);
                 setSelectedDates([]);
@@ -491,6 +533,10 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
         }
         catch (error) {
             setMessage(error instanceof Error ? error.message : 'Não foi possível concluir. Tente novamente.');
+            if (integratedBooking && error?.status === 409 && bookingDates.includes(error.fields?.conflictDate)) {
+                const matching = bookingPetList.filter(pet => pets.includes(String(pet.idPet)) && pet.nome.trim() === error.fields.conflictPetName);
+                if (matching.length === 1) setDetectedPetConflicts(previous => [...previous, { idPet: matching[0].idPet, diasAgendados: [error.fields.conflictDate] }]);
+            }
             if (integratedBooking) setBookingRefresh(value => value + 1);
         }
         finally {
@@ -668,8 +714,8 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
         if (/Continuar|Avançar|Próximo/.test(label)) {
             if (!validate())
                 return;
-            if (id === 'TL03' && !dialog && mobile && step === 1 && (!availability || availability.key !== availabilityKey || bookingDates.some(date => !availability.available.has(date)))) {
-                setMessage(availabilityError || 'Aguarde a consulta de disponibilidade.');
+            if (id === 'TL03' && !dialog && mobile && step === 1 && (!availability || availability.key !== availabilityKey || datesToCheck.some(date => !dateAvailable(date)))) {
+                setMessage(availabilityError || (availability?.key === availabilityKey ? 'Uma ou mais datas selecionadas estão indisponíveis. Escolha outras datas.' : 'Aguarde a consulta de disponibilidade.'));
                 return;
             }
             if (id === 'TL03' && !dialog && mobile && step === 1 && !validBookingSelection(design?.desktop, bookingDates, service)) {
@@ -685,27 +731,25 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
         }
         if (label.startsWith('Dia ')) {
             const selectedDay = parseInt(label.slice(4));
-        if (bookingScreen && (!availability || availability.key !== availabilityKey || !availability.available.has(bookingDate(selectedDay, monthOffset)) || !preview && isPastBookingDate(bookingDate(selectedDay, monthOffset))))
+        if (bookingScreen && (isBookingWeekendBlocked(bookingDate(selectedDay, monthOffset), service) || !dateAvailable(bookingDate(selectedDay, monthOffset)) || !preview && isPastBookingDate(bookingDate(selectedDay, monthOffset))))
                 return;
             if (bookingScreen) {
                 if (service === 'Creche')
                     selectWeekday(weekdayForDate(bookingDate(selectedDay, monthOffset)));
                 else
-                    setSelectedDates(dates => toggleBookingDate(dates, bookingDate(selectedDay, monthOffset), service));
+                    setSelectedDates(dates => service === 'Hotel' && dates.some(date => bookedPetDates.has(date)) ? [bookingDate(selectedDay, monthOffset)] : toggleBookingDate(dates, bookingDate(selectedDay, monthOffset), service));
             }
             setDay(selectedDay);
             return;
         }
         if (['Creche', 'Hotel', 'DayUse'].includes(label)) {
             if (bookingScreen && label !== service) {
-                if (label === 'Creche') {
-                    const weekdays = weekdaysForDates(bookingDates, monthOffset);
-                    if (weekdays.length > 6)
-                        setMessage('A Creche permite até seis dias da semana.');
-                    setCrecheWeekdays(weekdays.slice(0, 6));
-                }
-                else
-                    setSelectedDates(selectionForService(bookingDates, label));
+                setBookingServiceId('');
+                setSelectedDates([]);
+                setCrecheWeekdays([]);
+                setBudgetState(null);
+                setBudgetError('');
+                setMessage('');
             }
             setService(label);
             return;
@@ -715,7 +759,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
             return;
         }
         if (label === 'Todos os pets') {
-            const all = id === 'TL03' && !preview ? bookingPetList.map(pet => String(pet.idPet)) : ['Thor', 'Mel', 'Luke'];
+            const all = id === 'TL03' && !preview ? bookingPetList.filter(pet => !Object.hasOwn(pet, 'statusAdaptacao') || pet.statusAdaptacao === true).map(pet => String(pet.idPet)) : ['Thor', 'Mel', 'Luke'];
             setPets(p => p.length === all.length ? [] : all);
             return;
         }
@@ -940,6 +984,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
         }
     };
     const enhance = (node, inDashboardForm = false) => {
+        if (dialog === 'confirmation' && node.name === 'Mensagem de encaminhamento' && bookingConfirmation) return { ...node, children: [bookingConfirmation] };
         if (preview && ['TL10', 'TL11', 'TL12'].includes(id)) node = monitorPreviewWithoutPetIds(node);
         if (id === 'TL17' && !preview && (!dialog || dialog === 'profile')) {
             if (node.name === 'Tabela de planos') return { ...node, name: 'Serviços administrativos integrados', children: [] };
@@ -957,7 +1002,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
         if (['TL03', 'TL05', 'TL06', 'TL07', 'TL10', 'TL11', 'TL12'].includes(id) && !nodes(node).length && /^ÁREA (DO MONITOR|D[OA] TUTOR[A]?)(\s|$)/i.test(content(node).trim()))
             return { ...node, className: 'hidden', children: [] };
         const integrated = !preview && (['TL03', 'TL06', 'TL07', 'TL10', 'TL11', 'TL12'].includes(id) || id === 'TL13' && !dashboard.example || id === 'TL14' && !managementCalendar.example);
-        if (integrated && !nodes(node).length && /dados ilustrativos|valor ilustrativo|composição dos grupos ilustrativa|leitura aproximada do wireframe|persona de exemplo/i.test(content(node)))
+        if (integrated && !nodes(node).length && !(id === 'TL03' && (node.name === 'Nota valor' || /^Valor previsto:/.test(content(node)))) && /dados ilustrativos|valor ilustrativo|composição dos grupos ilustrativa|leitura aproximada do wireframe|persona de exemplo/i.test(content(node)))
             return { ...node, className: 'hidden', children: [] };
         if (id === 'TL09' && bookingDesign) {
             const source = nodes(node);
@@ -1056,10 +1101,14 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
                 if (typeof entry === 'string')
                     return entry;
                 const date = calendarDay(entry);
-                const blocked = date && (!availability || availability.key !== availabilityKey || !availability.available.has(bookingDate(date.day, monthOffset)) || !preview && isPastBookingDate(bookingDate(date.day, monthOffset)));
-                return { ...entry, ...(date && !preview ? { bookingUnavailable: !!blocked } : {}), className: date ? `${(entry.className || '').replace(/bg-\[#ffe8e0(?:ff)?\]/gi, '')} ${blocked ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}` : entry.className, children: entry.children?.map(decorate) };
+                const pending = !preview && (!availability || availability.key !== availabilityKey || appointmentsPending);
+                const value = date && bookingDate(date.day, monthOffset);
+                const bookedNames = value ? [...(bookedPetDates.get(value) || [])] : [];
+                const blocked = date && (isBookingWeekendBlocked(value, service) || pending || !dateAvailable(value) || !preview && isPastBookingDate(value));
+                return { ...entry, ...(date && !preview ? { bookingUnavailable: !!blocked, bookingPending: pending, bookingLookupError: checkingPetAppointments && !!appointmentsCurrent?.error, bookingConflictNames: bookedNames } : {}), className: date ? `${(entry.className || '').replace(/bg-\[#ffe8e0(?:ff)?\]/gi, '')} ${blocked ? 'cursor-not-allowed' : 'cursor-pointer'}` : entry.className, children: entry.children?.map(decorate) };
             };
             const calendarChildren = calendar.children?.map(decorate) || [];
+            if (id === 'TL03' && !preview) calendarChildren.push({ tag: 'div', id: 'booking-service-selector', name: 'Booking service selector', className: 'w-full', children: [] });
             if (id === 'TL09' && !preview && (!availability || availability.key !== availabilityKey))
                 calendarChildren.push({ tag: 'p', name: 'Estado de disponibilidade', className: 'w-full', children: [!service ? 'Selecione um serviço para consultar as datas disponíveis.' : availabilityError || 'Consultando datas disponíveis…'] });
             return { ...node, className: `${node.className} booking-calendar`, children: calendarChildren };
@@ -1098,7 +1147,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
                     const updated = validatePetForm({ ...fields, [key]: value }, petRecords);
                     return Object.fromEntries(Object.keys(errors).filter(key => updated[key]).map(key => [key, updated[key]]));
                 });
-        }, tutorPets: id === 'TL05' ? tutorPets : undefined, petHealthCatalog: id === 'TL06' ? petHealthCatalog : undefined, originalPet: id === 'TL06' ? editPet : null, managementCalendar: id === 'TL14' ? managementCalendar : undefined, dashboard: id === 'TL13' ? dashboard : undefined, activityIndex, petRecords, petErrors, removePetRecord, petAllergies: allergies, setPetAllergies: setAllergies, action, day, selectedDates: bookingDates, crecheWeekdays, cart, removeDate: (date) => { if (service !== 'Creche')
+        }, tutorPets: id === 'TL05' ? tutorPets : undefined, petHealthCatalog: id === 'TL06' ? petHealthCatalog : undefined, originalPet: id === 'TL06' ? editPet : null, managementCalendar: id === 'TL14' ? managementCalendar : undefined, dashboard: id === 'TL13' ? dashboard : undefined, activityIndex, petRecords, petErrors, removePetRecord, petAllergies: allergies, setPetAllergies: setAllergies, action, day, selectedDates: bookingDates, crecheWeekdays, cart, serviceOptions, selectedBookingService, setBookingServiceId, availabilityError, removeDate: (date) => { if (service === 'DayUse')
             setSelectedDates(dates => dates.filter(selected => selected !== date)); }, service, pets, busy: busy || monitorFeed.saving || id === 'TL10' && !preview && (monitorFeed.loading || !monitorFeed.data) || id === 'TL13' && dashboard.saving || id === 'TL14' && managementCalendar.saving, search: fields.pesquisa || '', monthOffset };
     const screen = ['TL15', 'TL16'].includes(id) && !preview ? null : design && (mobile ? design.steps[step] || design.mobile : design.desktop);
     const managementHeader = ['TL15', 'TL16'].includes(id) && !preview && design && findDesignNode(mobile ? design.mobile : design.desktop, 'Cabeçalho');
@@ -1120,6 +1169,9 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
         <button type="button" onClick={() => navigate('/')}>Sair da prévia</button>
       </aside>}
       <PageFeedback notices={pageNotices}/>
+      {checkingPetAppointments && appointmentsCurrent?.error && <div className="page-feedback"><section className="page-feedback-card page-feedback-error" role="alert"><h2>Não conseguimos consultar os agendamentos</h2><p>Não é possível verificar as datas dos pets agora. Tente novamente antes de agendar.</p><button type="button" onClick={() => setBookingRefresh(value => value + 1)}>Tentar novamente</button></section></div>}
+      {checkingPetAppointments && !appointmentsPending && conflictingBookingDates.length > 0 && <div className="page-feedback"><section className="page-feedback-card page-feedback-error" role="alert"><h2>Datas já agendadas</h2><p>{conflictingBookingDates.slice(0, 3).map(date => `${date.split('-').reverse().join('/')} (${[...bookedPetDates.get(date)].join(', ')})`).join(' • ')}{conflictingBookingDates.length > 3 ? ` e mais ${conflictingBookingDates.length - 3} data(s)` : ''}. Escolha outras datas para continuar.</p>{mobile && step !== 1 && <button type="button" onClick={() => { setStep(1); window.scrollTo(0, 0); }}>Alterar datas</button>}<button type="button" onClick={() => { setSelectedDates([]); setCrecheWeekdays([]); }}>Limpar datas selecionadas</button></section></div>}
+      {checkingPetAppointments && !appointmentsPending && <div className="page-feedback"><section className="page-feedback-card" role="status"><p>O calendário mostra os agendamentos encontrados para os pets selecionados. Pedidos pendentes ou com entrada registrada podem não aparecer; o sistema verifica novamente ao enviar.</p></section></div>}
       {id === 'TL06' && !preview && editPetId !== undefined && editPetFound && petPhoto && <div className="dialog-actions"><button type="button" className="management-button" disabled={busy} onClick={async () => {
           setBusy(true); setMessage('');
           try {

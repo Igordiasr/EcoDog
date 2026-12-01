@@ -5,6 +5,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.hibernate.validator.constraints.br.CPF;
 
+@Schema(description = "Dados necessários para atualizar o cadastro de um tutor")
 public record AtualizarDadosRequest(
         @Schema(description = "Nome do tutor", example = "João")
         @NotBlank @Size(max = 120)

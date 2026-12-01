@@ -2,6 +2,7 @@ package br.com.ecodogpark.backend.dto.TutorDTO.response;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
+@Schema(description = "Dados de retorno de endereco")
 public record EnderecoResponse(
         @Schema(description = "Rua", example = "Rua das Flores")
         String rua,

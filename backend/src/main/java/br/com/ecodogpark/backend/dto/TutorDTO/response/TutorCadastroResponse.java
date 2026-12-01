@@ -4,7 +4,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.UUID;
 
-public record   TutorCadastroResponse(
+@Schema(description = "Dados de retorno de novo tutor cadastrado")
+public record TutorCadastroResponse(
         @Schema(description = "Identificador do tutor", example = "68736f5d-7587-51fc-9101-46a148dc4852")
         UUID id,
         @Schema(description = "Nome do tutor")

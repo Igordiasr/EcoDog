@@ -44,14 +44,14 @@ class DashboardServiceTests {
 
     @Test
     void carregaSemCalendarioParaHojeSemInventarVagas() {
-        when(agendamentos.buscarAgendamentosPorServicoParaHoje(any()))
-                .thenReturn(List.of(new AgendamentosPorServicoResponse("CRECHE", 2L)));
+        when(agendamentos.buscarAgendamentosPorServicoParaHoje(any())).thenReturn(List.of(new AgendamentosPorServicoResponse("CRECHE", 2L)));
+        when(calendario.buscarQuantidadeTotalVagasHoje(any())).thenReturn(new QuantidadeVagasDoDiaResponse(0));
 
         DadosDashboardResponse dados = dashboard.buscarDados();
 
         assertEquals(2L, dados.petsPrevistosKpi().agendamentosPorServico().get(0).quantidadeAgendada());
         assertEquals(dados.petsPrevistosKpi().agendamentosPorServico(), dados.agendamentosPorServico());
-        assertNull(dados.petsPrevistosKpi().totalVagasDoDia());
+        assertEquals(0, dados.petsPrevistosKpi().totalVagasDoDia());
     }
 
     @Test

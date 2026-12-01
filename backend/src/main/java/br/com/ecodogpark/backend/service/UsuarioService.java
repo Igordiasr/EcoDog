@@ -4,12 +4,14 @@ import br.com.ecodogpark.backend.dto.MonitorRequest;
 import br.com.ecodogpark.backend.dto.FuncionarioResponse;
 import br.com.ecodogpark.backend.dto.QuantidadeDiariasResponse;
 import br.com.ecodogpark.backend.dto.UsuarioDTO.*;
+import br.com.ecodogpark.backend.dto.TutorDTO.request.AtualizarSenhaRequest;
 import br.com.ecodogpark.backend.entity.ContratoDiasSemanaEntity;
 import br.com.ecodogpark.backend.entity.ContratosEntity;
 import br.com.ecodogpark.backend.entity.UsuariosEntity;
 import br.com.ecodogpark.backend.enums.DiaSemana;
 import br.com.ecodogpark.backend.enums.TipoUsuario;
 import br.com.ecodogpark.backend.exception.DadoJaCadastradoException;
+import br.com.ecodogpark.backend.exception.DadoInvalidoException;
 import br.com.ecodogpark.backend.repository.*;
 
 import java.time.LocalDate;
@@ -42,6 +44,25 @@ public class UsuarioService {
         this.contratoDiasSemanaRepository = contratoDiasSemanaRepository;
         this.agendamentoRepository = agendamentoRepository;
         this.passwordEncoder = passwordEncoder;
+    }
+
+    public FuncionarioResponse buscarPropriaConta(UUID id) {
+        return paraFuncionarioResponse(buscarFuncionario(id));
+    }
+
+    public void atualizarPropriaSenha(UUID id, AtualizarSenhaRequest request) {
+        UsuariosEntity usuario = buscarFuncionario(id);
+        if (!passwordEncoder.matches(request.senhaAtual(), usuario.getSenha())) {
+            throw new DadoInvalidoException("Senha atual incorreta");
+        }
+        usuario.setSenha(passwordEncoder.encode(request.novaSenha()));
+        usuarioRepository.save(usuario);
+    }
+
+    private UsuariosEntity buscarFuncionario(UUID id) {
+        return usuarioRepository.findById(id)
+                .filter(usuario -> usuario.getTipo() == TipoUsuario.MONITOR || usuario.getTipo() == TipoUsuario.ADMINISTRADOR)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Funcionário não encontrado"));
     }
 
     public List<ClienteResponse> buscarClientes() {

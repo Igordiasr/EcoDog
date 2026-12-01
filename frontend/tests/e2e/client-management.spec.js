@@ -79,11 +79,11 @@ test('consulta, vincula, edita valor e altera situação usando o contrato da AP
 
 test('cabeçalho usa menu e perfil compartilhados', async ({ page }) => {
     await page.route('**/gerenciamento-clientes**', route => route.fulfill({ status: 204, headers }));
-    await page.route(`**/usuarios/administradores/${tutor}`, route => route.fulfill({ headers, json: { id: tutor, nome: 'Ana', sobrenome: 'Silva', email: 'ana@example.com', telefone: '11912345678' } }));
+    await page.route('**/usuarios/conta', route => route.fulfill({ headers, json: { id: tutor, nome: 'Ana', sobrenome: 'Silva', email: 'ana@example.com', telefone: '11912345678' } }));
     await page.goto('/admin/clientes');
     await expect(page.getByRole('button', { name: 'Meus Dados' })).toBeVisible();
     await page.getByRole('button', { name: 'Meus Dados' }).click();
-    await expect(page.getByText('ana@example.com')).toBeVisible();
+    await expect(page.getByLabel('Senha atual')).toBeVisible();
     await page.getByRole('button', { name: 'Fechar' }).first().click();
     await page.getByRole('button', { name: 'Abrir menu' }).click();
     await expect(page.getByRole('button', { name: 'Abrir menu' })).toHaveAttribute('aria-expanded', 'true');

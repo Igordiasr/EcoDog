@@ -481,5 +481,5 @@ export function DesignRenderer({ node, ancestors = [], root = false, inert = fal
     if (insideFooter && name === 'Redes' && frontendLinks.instagram) return <div {...props}>{childNodes.filter(child => content(child) === 'Nossas Redes').map(child => <DesignRenderer key={child.id} node={child} ancestors={[...ancestors, node]} inert/>)}<a className="institutional-instagram-link" href={frontendLinks.instagram} target="_blank" rel="noopener noreferrer" aria-label="EcoDog Park no Instagram">{childNodes.filter(child => content(child) !== 'Nossas Redes').map(child => <DesignRenderer key={child.id} node={child} ancestors={[...ancestors, node]} inert/>)}</a></div>;
     if (footerLinkKind) props.className += ' institutional-footer-section';
     const element = createElement(institutionalFooter ? 'footer' : tag, props, renderChildren(), institutionalFooter && !ctx.mobile && <InstitutionalLinks kind="maps"/>, footerLinkKind && !(footerLinkKind === 'maps' && !ctx.mobile) && <InstitutionalLinks kind={footerLinkKind}/>);
-    return isHeader && !ctx.modal ? <>{element}{ctx.pageFeedback}</> : element;
+    return isHeader && !ctx.modal ? <><div className="header-placeholder" aria-hidden="true"/>{element}{ctx.pageFeedback}</> : element;
 }

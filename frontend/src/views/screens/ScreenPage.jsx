@@ -941,7 +941,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
     };
     const enhance = (node, inDashboardForm = false) => {
         if (preview && ['TL10', 'TL11', 'TL12'].includes(id)) node = monitorPreviewWithoutPetIds(node);
-        if (id === 'TL17' && !preview && !dialog) {
+        if (id === 'TL17' && !preview && (!dialog || dialog === 'profile')) {
             if (node.name === 'Tabela de planos') return { ...node, name: 'Serviços administrativos integrados', children: [] };
             if (['Ao9hK', 'zzn30'].includes(node.id)) return { ...node, className: 'hidden', children: [] };
             if (['rAmJV', 'zCeQs'].includes(node.id)) return { ...node, children: ['Consulte os serviços e gerencie os planos cadastrados.'] };
@@ -975,7 +975,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
         if (id === 'TL06' && !dialog && (node.name === 'Listagem de alergias' || node.id === 'x2uAZ'))
             return { ...node, name: 'Pet allergies' };
         let children = node.children?.filter(c => !(id === 'TL13' && inDashboardForm && content(c).trim() === '×')).map(c => typeof c === 'string' ? c : enhance(c, inDashboardForm));
-        if (id === 'TL10' && !dialog && monitorBlockReason && children) {
+        if (id === 'TL10' && (!dialog || dialog === 'profile') && monitorBlockReason && children) {
             const headerIndex = children.findIndex(child => typeof child !== 'string' && child.name === 'Cabeçalho e navegação');
             if (headerIndex !== -1) children.splice(headerIndex + 1, 0, { tag: 'section', id: 'monitor-availability-notice', name: 'Alterações indisponíveis', className: 'monitor-availability-notice', monitorNotice: monitorBlockReason });
         }
@@ -1076,7 +1076,7 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
             return diaryActionsDesign({ ...node, children });
         if (id === 'TL11')
             return !preview ? presenceDesign(checkInFeedDesign(removeExpectedTime({ ...node, children })), presence) : checkInFeedDesign(removeExpectedTime({ ...node, children }));
-        if (id === 'TL12' && !preview && !dialog)
+        if (id === 'TL12' && !preview && (!dialog || dialog === 'profile'))
             return dailyActivitiesDesign({ ...node, children }, dailyActivities, currentUser?.token === session?.token ? currentUser?.name : undefined);
         if (id === 'TL14')
             return managementCalendarDesign({ ...node, children }, managementCalendar);
@@ -1120,12 +1120,6 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
         <button type="button" onClick={() => navigate('/')}>Sair da prévia</button>
       </aside>}
       <PageFeedback notices={pageNotices}/>
-    </>;
-    return <>
-    <a className="skip-link" href="#main-content">Ir para o conteúdo</a>
-    <main id="main-content" tabIndex={-1} className={`design-page ${mobile ? 'design-mobile' : 'design-desktop'}${['TL01', 'TL08', 'TL09'].includes(id) ? ' institutional-page' : ''}${id === 'TL07' ? ' diary-page' : ''}${id === 'TL06' ? ' pet-registration-page' : ''}${id === 'TL10' ? ' monitor-feed-page' : ''}${id === 'TL13' ? ' dashboard-page' : ''}${id === 'TL14' ? ' management-calendar-page' : ''}`} aria-label={editPetId !== undefined ? 'Editar pet' : info.name}>
-      {id === 'TL15' && !preview && <UserManagement session={session} header={managementHeader && <DesignContext.Provider value={{ ...context, session }}><DesignRenderer node={managementHeader}/></DesignContext.Provider>} />}
-      {id === 'TL16' && !preview && <ClientManagement key={session?.token} session={session} header={managementHeader && <DesignContext.Provider value={{ ...context, session }}><DesignRenderer node={managementHeader}/></DesignContext.Provider>} />}
       {id === 'TL06' && !preview && editPetId !== undefined && editPetFound && petPhoto && <div className="dialog-actions"><button type="button" className="management-button" disabled={busy} onClick={async () => {
           setBusy(true); setMessage('');
           try {
@@ -1135,6 +1129,12 @@ export function ScreenPage({ id, preview = false, api, session, holidayCalendar 
           } catch (error) { setMessage(error.message); }
           finally { setBusy(false); }
       }}>Enviar foto selecionada</button></div>}
+    </>;
+    return <>
+    <a className="skip-link" href="#main-content">Ir para o conteúdo</a>
+    <main id="main-content" tabIndex={-1} className={`design-page ${mobile ? 'design-mobile' : 'design-desktop'}${['TL01', 'TL08', 'TL09'].includes(id) ? ' institutional-page' : ''}${id === 'TL07' ? ' diary-page' : ''}${id === 'TL06' ? ' pet-registration-page' : ''}${id === 'TL10' ? ' monitor-feed-page' : ''}${id === 'TL13' ? ' dashboard-page' : ''}${id === 'TL14' ? ' management-calendar-page' : ''}`} aria-label={editPetId !== undefined ? 'Editar pet' : info.name}>
+      {id === 'TL15' && !preview && <UserManagement session={session} header={managementHeader && <DesignContext.Provider value={{ ...context, session }}><DesignRenderer node={managementHeader}/></DesignContext.Provider>} />}
+      {id === 'TL16' && !preview && <ClientManagement key={session?.token} session={session} header={managementHeader && <DesignContext.Provider value={{ ...context, session }}><DesignRenderer node={managementHeader}/></DesignContext.Provider>} />}
        {screen && <DesignContext.Provider value={{ ...context, session, pageFeedback, monitorObservations: monitorFeed.observations, retryMonitorObservations: monitorFeed.retryObservations, addHealthRecord: (kind, values) => { const recordId = petRecordSequence.current++; setPetRecords(records => ({ ...records, [kind]: [...records[kind], recordId] })); setFields(fields => ({ ...fields, ...Object.fromEntries(Object.entries(values).map(([key, value]) => [`${kind}.${recordId}.${key}`, value])) })); }, presenceIntegrated: id === 'TL11' && !preview, dailyActivities: id === 'TL12' && !preview ? dailyActivities : undefined, busy: context.busy || presence.saving || dailyActivities.saving }}>
         <form ref={formRef} onSubmit={e => e.preventDefault()} aria-label={editPetId !== undefined ? 'Editar pet' : info.name}>
           <DesignRenderer node={enhance(id === 'TL10' && !preview ? integratedMonitorDesign(screen, monitorFeed) : id === 'TL07' && !preview ? integratedPetDiaryDesign(screen, petDiary, diaryDay) : screen)} root/>

@@ -7,6 +7,7 @@ const headers = { 'access-control-allow-origin': '*', 'access-control-allow-meth
 test.beforeEach(async ({ page }) => {
     const payload = Buffer.from(JSON.stringify({ sub: petId, roles: 'MONITOR', exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url');
     await page.addInitScript(token => sessionStorage.setItem('ecodog.auth.token', token), `header.${payload}.signature`);
+    await page.route('**/usuarios/conta', route => route.fulfill({ headers, json: { id: petId, nome: 'Ana', sobrenome: 'Silva', email: 'ana@example.com', telefone: '11912345678' } }));
     await page.route('**/checkin-checkout**', route => route.fulfill({ status: 200, headers, json: [
         { idAgendamento: 1, idPet: petId, nomePet: 'Mel', situacao: 'CONFIRMADO', dataEntrada: '2026-11-30T09:00:00' },
         { idAgendamento: 2, idPet: secondPetId, nomePet: 'Bob', situacao: 'AGENDADO' },
@@ -41,6 +42,14 @@ for (const [device, width] of [['desktop', 1440], ['mobile', 390]]) {
         await expect(checkIn).toBeFocused();
 
         await page.goto('/monitor/atividades');
+        const activities = page.locator('[data-design-name="Atividades"]');
+        await expect(activities.getByText('Passeio', { exact: true }).first()).toBeVisible();
+        const activityContents = await activities.innerText();
+        await page.getByRole('button', { name: 'Meus Dados' }).first().click();
+        await expect(page.getByRole('dialog', { name: 'Meu Perfil' })).toBeVisible();
+        expect(await activities.innerText()).toBe(activityContents);
+        await page.keyboard.press('Escape');
+        expect(await activities.innerText()).toBe(activityContents);
         const details = page.getByRole('button', { name: 'Detalhes • Mel' });
         await details.focus();
         await page.keyboard.press('Enter');

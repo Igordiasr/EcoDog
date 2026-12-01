@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { createAuthViewModel, registrationData, registrationAddressData } from '../../viewmodels/auth';
-import { loadCurrentUser, updateCurrentTutor, updateTutorPassword } from '../../models/current-user';
+import { loadCurrentUser, updateCurrentTutor, updateCurrentUserPassword } from '../../models/current-user';
 import { lookupAddress } from '../../models/address';
 import { Menu } from '../components/Menu';
 import { screens } from './catalog';
@@ -158,21 +158,21 @@ export function ResetPasswordPage({ api }) {
 }
 
 export function MyProfile({ session, onLogout, onClose, onSessionExpired }) {
+    const isTutor = session?.profile === 'tutor';
     const [state, setState] = useState({ loading: true }), [attempt, setAttempt] = useState(0);
-    const [tab, setTab] = useState('dados'), [fields, setFields] = useState({}), [password, setPassword] = useState({});
+    const [tab, setTab] = useState(isTutor ? 'dados' : 'seguranca'), [fields, setFields] = useState({}), [password, setPassword] = useState({});
     const [cepChanged, setCepChanged] = useState(false), [addressStatus, setAddressStatus] = useState('');
     const [busy, setBusy] = useState(false), [message, setMessage] = useState(''), [error, setError] = useState(''), [logoutError, setLogoutError] = useState('');
     const fieldsRef = useRef(fields), saving = useRef(false);
     fieldsRef.current = fields;
     const baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
-    const isTutor = session?.profile === 'tutor';
     useEffect(() => {
         const controller = new AbortController(); setState({ loading: true });
         loadCurrentUser(baseUrl, session, controller.signal)
             .then(user => { if (!controller.signal.aborted) { setState({ user }); setFields({ ...user, ...(user.endereco || {}) }); } })
             .catch(error => { if (!controller.signal.aborted) { setState({ error: error.message, status: error.status }); if (error.status === 401) onSessionExpired?.(); } });
         return () => controller.abort();
-    }, [session?.token, session?.id, session?.profile, attempt, baseUrl]);
+    }, [session?.token, session?.id, session?.profile, attempt, baseUrl, isTutor]);
     const cep = (fields.cep || '').replace(/\D/g, '');
     useEffect(() => {
         setAddressStatus('');
@@ -195,7 +195,7 @@ export function MyProfile({ session, onLogout, onClose, onSessionExpired }) {
     }, [cep, cepChanged, tab, isTutor]);
     const save = async event => {
         event.preventDefault();
-        if (saving.current || !isTutor || !state.user) return;
+        if (saving.current || (tab === 'dados' && (!isTutor || !state.user))) return;
         saving.current = true; setBusy(true); setError(''); setMessage('');
         try {
             if (tab === 'dados') {
@@ -203,7 +203,7 @@ export function MyProfile({ session, onLogout, onClose, onSessionExpired }) {
                 setState({ user }); setFields({ ...user, ...(user.endereco || {}) }); setCepChanged(false);
                 setMessage('Dados atualizados com sucesso.');
             } else {
-                await updateTutorPassword(baseUrl, session, password);
+                await updateCurrentUserPassword(baseUrl, session, password);
                 setPassword({}); setMessage('Senha atualizada com sucesso.');
             }
         } catch (error) {
@@ -223,11 +223,10 @@ export function MyProfile({ session, onLogout, onClose, onSessionExpired }) {
         if (key === 'cep') setCepChanged(true);
         setFields(values => ({ ...values, [key]: value }));
     }}/></label>;
-    const monitorBlocked = session?.profile === 'monitor' && state.status === 403;
-    const canShowForm = state.user || monitorBlocked;
+    const canShowForm = state.user || !isTutor;
     return <section className="dialog-content profile-content" aria-labelledby="my-profile-title">
-        <header className="profile-intro"><h2 id="my-profile-title">Meu perfil</h2><p>Cuide dos seus dados por aqui.</p></header>
-        <div className="profile-tabs" role="tablist" aria-label="Meu perfil" onKeyDown={event => {
+        <header className="profile-intro"><h2 id="my-profile-title">Meu perfil</h2><p>{isTutor ? 'Cuide dos seus dados por aqui.' : 'Confira seus dados e cuide da segurança da sua conta.'}</p></header>
+        {isTutor && <div className="profile-tabs" role="tablist" aria-label="Meu perfil" onKeyDown={event => {
             if (!busy && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
                 event.preventDefault();
                 const next = tab === 'dados' ? 'seguranca' : 'dados';
@@ -237,19 +236,25 @@ export function MyProfile({ session, onLogout, onClose, onSessionExpired }) {
         }}>
             <button type="button" role="tab" id="profile-tab-dados" tabIndex={tab === 'dados' ? 0 : -1} aria-selected={tab === 'dados'} aria-controls="profile-panel" disabled={busy} onClick={() => changeTab('dados')}>Meus dados</button>
             <button type="button" role="tab" id="profile-tab-seguranca" tabIndex={tab === 'seguranca' ? 0 : -1} aria-selected={tab === 'seguranca'} aria-controls="profile-panel" disabled={busy} onClick={() => changeTab('seguranca')}>Segurança</button>
-        </div>
-        {state.loading ? <p className="profile-status" role="status">Carregando seus dados…</p> : !canShowForm ? <div className="profile-status"><p role="alert">{state.error}</p><button type="button" onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button></div> : <form className="profile-form" onSubmit={save}>
-            <div id="profile-panel" role="tabpanel" aria-labelledby={`profile-tab-${tab}`} className="profile-panel">
+        </div>}
+        {isTutor && state.loading ? <p className="profile-status" role="status">Carregando seus dados…</p> : !canShowForm ? <div className="profile-status"><p role="alert">{state.error}</p><button type="button" onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button></div> : <form className="profile-form" onSubmit={save}>
+            <div id="profile-panel" role={isTutor ? 'tabpanel' : undefined} aria-labelledby={isTutor ? `profile-tab-${tab}` : undefined} className="profile-panel">
+                {!isTutor && <section className="profile-section" aria-labelledby="profile-account-title">
+                    <h3 id="profile-account-title">Dados da conta</h3>
+                    {state.loading ? <p role="status">Carregando seus dados…</p> : state.error ? <div className="profile-warning"><p role="alert">Não foi possível carregar seus dados.</p><button type="button" disabled={busy} onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button></div> : state.user && <dl className="profile-account-details">
+                        <div><dt>Nome</dt><dd>{[state.user.nome, state.user.sobrenome].filter(Boolean).join(' ')}</dd></div>
+                        <div><dt>E-mail</dt><dd>{state.user.email || 'Não informado'}</dd></div>
+                        <div><dt>Telefone</dt><dd>{state.user.telefone ? inputMasks.telefone(state.user.telefone) : 'Não informado'}</dd></div>
+                    </dl>}
+                </section>}
                 {tab === 'dados' ? <>
                     <div className="profile-identity"><strong>{state.user ? [state.user.nome, state.user.sobrenome].filter(Boolean).join(' ') : 'Dados da conta indisponíveis'}</strong>{state.user?.email && <span>{state.user.email}</span>}<small>Nome e e-mail vinculados à sua conta.</small></div>
-                    {monitorBlocked && <div className="profile-warning"><p role="alert">A consulta de perfil do monitor não está liberada pelo backend.</p><button type="button" onClick={() => setAttempt(value => value + 1)}>Tentar novamente</button></div>}
                     <div className="profile-section"><h3>Telefone</h3>{field('telefone', 'Celular com DDD', { type: 'tel', maxLength: 20, autoComplete: 'tel' })}<p className="profile-help">Usaremos este número para entrar em contato.</p></div>
                     {isTutor && <div className="profile-section"><h3>Seu endereço</h3><div className="profile-address-row profile-address-street">{field('cep', 'CEP', { maxLength: 9, autoComplete: 'postal-code' })}{field('rua', 'Rua / avenida', { maxLength: 150, autoComplete: 'address-line1' })}</div><div className="profile-address-row profile-address-details">{field('numero', 'Número', { maxLength: 10 })}{field('complemento', 'Complemento (opcional)', { maxLength: 100, autoComplete: 'address-line2' })}{field('bairro', 'Bairro', { maxLength: 100 })}</div><div className="profile-address-row">{field('cidade', 'Cidade', { maxLength: 100, autoComplete: 'address-level2' })}</div>{addressStatus && <p className="profile-help" role="status">{addressStatus}</p>}</div>}
                 </> : <div className="profile-security"><h3>Alterar senha</h3><p>Para sua segurança, confirme a senha atual antes de criar uma nova.</p>{[['senhaAtual', 'Senha atual', 'Digite sua senha atual', 'current-password'], ['novaSenha', 'Nova senha', 'Crie uma nova senha', 'new-password'], ['confirmacao', 'Confirmar nova senha', 'Repita a nova senha', 'new-password']].map(([key, label, placeholder, autoComplete]) => <div key={key}><label className="profile-field">{label}<input className="design-input" type="password" name={key} autoComplete={autoComplete} placeholder={placeholder} maxLength={100} required value={password[key] || ''} onChange={event => setPassword(values => ({ ...values, [key]: event.target.value }))}/></label>{key === 'novaSenha' && <p className="profile-help">Use pelo menos 8 caracteres, com letras e números.</p>}</div>)}<aside className="profile-privacy"><strong>Sua senha é privada.</strong><p>Nunca compartilhe sua senha com outras pessoas.</p></aside></div>}
-                {!isTutor && <p className="profile-warning" role="status">A alteração de {tab === 'dados' ? 'telefone' : 'senha'} ainda não está disponível para este acesso no backend. Nenhuma alteração será salva.</p>}
                 {error && <p role="alert">{error}</p>}{message && <p role="status">{message}</p>}
             </div>
-            <footer className="profile-footer"><div className="profile-actions"><button type="button" disabled={busy} onClick={onClose}>Cancelar</button><button type="submit" disabled={busy || !isTutor || addressStatus === 'Consultando CEP…'}>{busy ? 'Salvando…' : tab === 'dados' ? 'Salvar alterações' : 'Atualizar senha'}</button></div>{tab === 'dados' && isTutor && <p className="profile-help">As alterações serão aplicadas à sua conta.</p>}<button type="button" className="profile-logout" disabled={busy} onClick={logout}>Sair da conta</button></footer>
+            <footer className="profile-footer"><div className="profile-actions"><button type="button" disabled={busy} onClick={onClose}>Cancelar</button><button type="submit" disabled={busy || addressStatus === 'Consultando CEP…'}>{busy ? 'Salvando…' : tab === 'dados' ? 'Salvar alterações' : 'Atualizar senha'}</button></div>{tab === 'dados' && isTutor && <p className="profile-help">As alterações serão aplicadas à sua conta.</p>}<button type="button" className="profile-logout" disabled={busy} onClick={logout}>Sair da conta</button></footer>
         </form>}
         {!canShowForm && !state.loading && <div className="profile-footer"><button type="button" className="profile-logout" disabled={busy} onClick={logout}>Sair da conta</button></div>}
         {logoutError && <p role="alert">{logoutError}</p>}

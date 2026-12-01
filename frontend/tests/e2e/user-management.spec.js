@@ -78,7 +78,7 @@ for (const width of [390, 1440]) {
     test(`cabeçalho administrativo permite acessar perfil e menu em ${width}px`, async ({ page }) => {
         await page.setViewportSize({ width, height: 844 });
         await page.route('**/usuarios/**', route => {
-            const isProfile = route.request().url().endsWith(`/administradores/${monitor.id}`);
+            const isProfile = route.request().url().endsWith('/usuarios/conta');
             return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: isProfile ? { ...admin, id: monitor.id } : [] });
         });
         await page.goto('/admin/usuarios');

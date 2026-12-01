@@ -287,7 +287,8 @@ export function DesignRenderer({ node, ancestors = [], root = false, inert = fal
             const catalogKind = baseKey === 'vacina' ? 'vacinas' : baseKey === 'remedio' ? 'medicamentos' : null;
             return <PetField id={`${ctx.petRecord ? `${ctx.petRecord.kind}-${ctx.petRecord.id}-` : ''}${node.id}-input`} label={label} fieldKey={baseKey} className={className} placeholder={fieldText} value={ctx.fields[path] || ''} required={baseKey === 'validade' ? false : ctx.petRecord ? !!active : ['nome', 'nascimento', 'raca'].includes(baseKey)} error={ctx.petErrors?.[path]} readonly={!!saved || ctx.busy} options={baseKey === 'convenio' ? ['Sim', 'Não'] : catalogKind ? ctx.petHealthCatalog?.data[catalogKind].map(item => item.name) || [] : undefined} onAdd={catalogKind ? () => ctx.petHealthCatalog?.open(catalogKind, item => ctx.setField(path, item.name)) : undefined} onChange={v => ctx.setField(path, v)}/>;
         }
-        return <Field id={`${node.id}-input`} label={label} className={className} placeholder={fieldText} value={ctx.fields[key] || ''} readonly={!!saved} onChange={v => ctx.setField(key, v)}/>;
+        const autoComplete = ctx.screen === 'TL02' ? /senha/.test(key) ? 'current-password' : /e-?mail/.test(key) ? 'email' : undefined : undefined;
+        return <Field id={`${node.id}-input`} label={label} className={className} placeholder={fieldText} value={ctx.fields[key] || ''} readonly={!!saved} autoComplete={autoComplete} onChange={v => ctx.setField(key, v)}/>;
     }
     if (!inert && /^Campo$|^Campo de observações$|^campo-|^Campo (nome|email|telefone|endereço|senha|confirmação)/i.test(name))
         props.className = className + ' field-container';
@@ -401,7 +402,8 @@ export function DesignRenderer({ node, ancestors = [], root = false, inert = fal
             ? label === 'Registrar entrada' ? !presencePet || presencePet.situacao !== 'AGENDADO' || !!presencePet.dataSaidaRaw
                 : label === 'Registrar saída' && (!presencePet || presencePet.situacao !== 'CONFIRMADO' || !presencePet.dataEntradaRaw || !!presencePet.dataSaidaRaw)
             : label === 'Registrar saída');
-        return <button {...props} type="button" className={`${className} design-button${monitorSave ? monitorSaved ? ' monitor-save-saved' : ' monitor-save-pending' : ''}`} disabled={ctx.busy || alreadySaved || completedActivity || missingCheckInEvidence} aria-description={missingCheckInEvidence ? 'Check-out indisponível: nenhum check-in operacional foi consultado.' : undefined} aria-label={actionLabel} onClick={() => ctx.action(label, node, ancestors)}>{monitorSaved ? <span className="font-interface">Salvo</span> : renderChildren(true)}</button>;
+        const loginSubmit = ctx.screen === 'TL02' && !ctx.modal && label === 'Entrar';
+        return <button {...props} type={loginSubmit ? 'submit' : 'button'} className={`${className} design-button${monitorSave ? monitorSaved ? ' monitor-save-saved' : ' monitor-save-pending' : ''}`} disabled={ctx.busy || alreadySaved || completedActivity || missingCheckInEvidence} aria-description={missingCheckInEvidence ? 'Check-out indisponível: nenhum check-in operacional foi consultado.' : undefined} aria-label={actionLabel} onClick={loginSubmit ? undefined : () => ctx.action(label, node, ancestors)}>{monitorSaved ? <span className="font-interface">Salvo</span> : renderChildren(true)}</button>;
     }
     if (!inert && ctx.screen === 'TL09' && bookingContext && isLeaf(node) && name === 'Mês') {
         const label = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(new Date(2026, 7 + ctx.monthOffset, 1));

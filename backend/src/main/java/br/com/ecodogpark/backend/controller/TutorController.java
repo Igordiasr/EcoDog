@@ -124,7 +124,7 @@ public class  TutorController {
         return ResponseEntity.ok(tutorService.listarVacinas());
     }
 
-    @Operation(summary = "Cadastra um novo pet", description = "Requisição para criar o cadastro de um novo pet através do identificador do tutor")
+    @Operation(summary = "Cadastra um novo pet", description = "Cria o cadastro do pet e associa vacinas, alergias e medicações informadas. As três listas são obrigatórias; envie [] quando não houver itens.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Pet cadastrado com sucesso"),
             @ApiResponse(responseCode = "400", description = "Informa quais dados estão inválidos", content = @Content),
@@ -195,7 +195,7 @@ public class  TutorController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    @Operation(summary = "Atualizar pet", description = "Requisição para atualizar os dados do pet e substituir suas medicações, vacinas e alergias, com base nos identificadores do tutor e do pet. Retorna o cadastro completo atualizado. O pet deve pertencer ao tutor informado")
+    @Operation(summary = "Atualizar pet", description = "Atualiza os dados do pet e substitui as listas de vacinas, alergias e medicações pelas listas enviadas. As três listas são obrigatórias; envie [] para remover os itens daquela categoria. Medicações com registros no diário são mantidas como inativas para preservar o histórico. Retorna o cadastro completo atualizado.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Pet atualizado com sucesso"),
             @ApiResponse(responseCode = "400", description = "Informa quais dados estão inválidos", content = @Content),

@@ -40,7 +40,7 @@ class TutorSaudePetTests {
         vacinas = mock(VacinasDoPetRepository.class);
         medicacoes = mock(MedicacoesDoPetRepository.class);
         alergias = mock(AlergiasDoPetRepository.class);
-        service = new TutorService(pets, usuarios, medicacoes, vacinas, alergias,
+        service = new TutorService(pets, usuarios, medicacoes, mock(MedicacaoDoDiaRepository.class), vacinas, alergias,
                 mock(AlergiasRepository.class), mock(VacinasRepository.class),
                 mock(MedicacoesRepository.class), mock(PasswordEncoder.class),
                 mock(AgendamentoRepository.class), mock(ContratoDiasSemanaRepository.class));

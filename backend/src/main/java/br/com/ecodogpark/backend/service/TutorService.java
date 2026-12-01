@@ -24,6 +24,7 @@ public class TutorService {
     private final PetRepository petRepository;
     private final UsuarioRepository usuarioRepository;
     private final MedicacoesDoPetRepository medicacoesDoPetRepository;
+    private final MedicacaoDoDiaRepository medicacaoDoDiaRepository;
     private final VacinasDoPetRepository vacinasDoPetRepository;
     private final AlergiasDoPetRepository alergiasDoPetRepository;
     private final AlergiasRepository alergiasRepository;
@@ -37,6 +38,7 @@ public class TutorService {
             PetRepository petRepository,
             UsuarioRepository usuarioRepository,
             MedicacoesDoPetRepository medicacoesDoPetRepository,
+            MedicacaoDoDiaRepository medicacaoDoDiaRepository,
             VacinasDoPetRepository vacinasDoPetRepository,
             AlergiasDoPetRepository alergiasDoPetRepository,
             AlergiasRepository alergiasRepository,
@@ -49,6 +51,7 @@ public class TutorService {
         this.petRepository = petRepository;
         this.usuarioRepository = usuarioRepository;
         this.medicacoesDoPetRepository = medicacoesDoPetRepository;
+        this.medicacaoDoDiaRepository = medicacaoDoDiaRepository;
         this.vacinasDoPetRepository = vacinasDoPetRepository;
         this.alergiasDoPetRepository = alergiasDoPetRepository;
         this.alergiasRepository = alergiasRepository;
@@ -276,34 +279,34 @@ public class TutorService {
     }
 
     public AlergiaResponse cadastrarNovaAlergia(AlergiaRequest request) {
-        String nomeNormalizado = normalizarNome(request.nome());
-        if (alergiasRepository.existsByDescricao(nomeNormalizado)) {
+        String nomeFormatado = normalizarEspacos(request.nome());
+        if (alergiasRepository.existsByDescricaoIgnoreCase(nomeFormatado)) {
             throw new DadoJaCadastradoException("Alergia já existe");
         }
         AlergiasEntity alergia = TutorMapper.requestParaEntity(request);
-        alergia.setDescricao(nomeNormalizado);
+        alergia.setDescricao(nomeFormatado);
 
         return TutorMapper.entityParaResponse(alergiasRepository.save(alergia));
     }
 
     public MedicacaoResponse cadastrarNovaMedicacao(MedicacaoRequest request) {
-        String nomeNormalizado = normalizarNome(request.nome());
-        if (medicacoesRepository.existsByNome(nomeNormalizado)) {
+        String nomeFormatado = normalizarEspacos(request.nome());
+        if (medicacoesRepository.existsByNomeIgnoreCase(nomeFormatado)) {
             throw new DadoJaCadastradoException("Medicamento já existe");
         }
         MedicacoesEntity medicacao = TutorMapper.requestParaEntity(request);
-        medicacao.setNome(nomeNormalizado);
+        medicacao.setNome(nomeFormatado);
 
         return TutorMapper.entityParaResponse(medicacoesRepository.save(medicacao));
     }
 
     public VacinaResponse cadastrarNovaVacina(VacinaRequest request) {
-        String nomeNormalizado = normalizarNome(request.nome());
-        if (vacinasRepository.existsByNome(nomeNormalizado)) {
+        String nomeFormatado = normalizarEspacos(request.nome());
+        if (vacinasRepository.existsByNomeIgnoreCase(nomeFormatado)) {
             throw new DadoJaCadastradoException("Vacina já existe");
         }
         VacinasEntity vacina = TutorMapper.requestParaEntity(request);
-        vacina.setNome(nomeNormalizado);
+        vacina.setNome(nomeFormatado);
 
         return TutorMapper.entityParaResponse(vacinasRepository.save(vacina));
     }
@@ -365,10 +368,20 @@ public class TutorService {
 
     private List<AlergiaParaListaResponse> sincronizarAlergias(CadastroPetRequest request, PetsEntity pet, List<AlergiasEntity> alergiasEncontradas) {
         List<AlergiasDoPetEntity> atuais = alergiasDoPetRepository.findByPet(pet);
-        List<AlergiasDoPetEntity> paraSalvar = new ArrayList<>(atuais);
+        Set<Integer> idsSolicitados = request.alergiasDoPet().stream()
+                .map(CadastroAlergiaPetRequest::idAlergia)
+                .collect(Collectors.toSet());
+        List<AlergiasDoPetEntity> removidas = atuais.stream()
+                .filter(item -> !idsSolicitados.contains(item.getAlergia().getIdAlergias()))
+                .toList();
+        if (!removidas.isEmpty()) alergiasDoPetRepository.deleteAll(removidas);
+
+        List<AlergiasDoPetEntity> paraSalvar = atuais.stream()
+                .filter(item -> idsSolicitados.contains(item.getAlergia().getIdAlergias()))
+                .collect(Collectors.toCollection(ArrayList::new));
 
         request.alergiasDoPet().forEach(alergiaRequest -> {
-            boolean jaAssociada = atuais.stream().anyMatch(item -> item.getAlergia().getIdAlergias().equals(alergiaRequest.idAlergia()));
+            boolean jaAssociada = paraSalvar.stream().anyMatch(item -> item.getAlergia().getIdAlergias().equals(alergiaRequest.idAlergia()));
 
             if (!jaAssociada) {
                 AlergiasEntity alergia = alergiasEncontradas.stream()
@@ -384,10 +397,20 @@ public class TutorService {
 
     private List<VacinaParaListaResponse> sincronizarVacinas(CadastroPetRequest request, PetsEntity pet, List<VacinasEntity> vacinasEncontradas) {
         List<VacinasDoPetEntity> atuais = vacinasDoPetRepository.findByPet(pet);
-        List<VacinasDoPetEntity> paraSalvar = new ArrayList<>(atuais);
+        Set<Integer> idsSolicitados = request.vacinasDoPet().stream()
+                .map(CadastroVacinaPetRequest::idVacina)
+                .collect(Collectors.toSet());
+        List<VacinasDoPetEntity> removidas = atuais.stream()
+                .filter(item -> !idsSolicitados.contains(item.getVacina().getIdVacinas()))
+                .toList();
+        if (!removidas.isEmpty()) vacinasDoPetRepository.deleteAll(removidas);
+
+        List<VacinasDoPetEntity> paraSalvar = atuais.stream()
+                .filter(item -> idsSolicitados.contains(item.getVacina().getIdVacinas()))
+                .collect(Collectors.toCollection(ArrayList::new));
 
         request.vacinasDoPet().forEach(vacinaRequest -> {
-            VacinasDoPetEntity existente = atuais.stream()
+            VacinasDoPetEntity existente = paraSalvar.stream()
                     .filter(item -> item.getVacina().getIdVacinas().equals(vacinaRequest.idVacina())).findFirst()
                     .orElse(null);
 
@@ -407,10 +430,29 @@ public class TutorService {
 
     private List<MedicacaoParaListaResponse> sincronizarMedicacoes(CadastroPetRequest request, PetsEntity pet, List<MedicacoesEntity> medicacoesEncontradas) {
         List<MedicacoesDoPetEntity> atuais = medicacoesDoPetRepository.findByFkPet(pet);
-        List<MedicacoesDoPetEntity> paraSalvar = new ArrayList<>(atuais);
+        Set<Long> idsSolicitados = request.medicacoesDoPet().stream()
+                .map(CadastroMedicacaoPetRequest::idMedicacao)
+                .collect(Collectors.toSet());
+        List<MedicacoesDoPetEntity> paraSalvar = new ArrayList<>();
+        List<MedicacoesDoPetEntity> removidas = new ArrayList<>();
+        atuais.stream()
+                .filter(item -> !idsSolicitados.contains(item.getFkMedicacao().getIdMedicacoes()))
+                .forEach(item -> {
+                    // Preserve the association when daily records refer to it, so the pet's diary remains intact.
+                    if (medicacaoDoDiaRepository.existsByFkMedicacaoDoPet_IdMedicacaoDoPet(item.getIdMedicacaoDoPet())) {
+                        item.setEmUso(false);
+                        paraSalvar.add(item);
+                    } else {
+                        removidas.add(item);
+                    }
+                });
+        if (!removidas.isEmpty()) medicacoesDoPetRepository.deleteAll(removidas);
+        atuais.stream()
+                .filter(item -> idsSolicitados.contains(item.getFkMedicacao().getIdMedicacoes()))
+                .forEach(paraSalvar::add);
 
         request.medicacoesDoPet().forEach(medicacaoRequest -> {
-            MedicacoesDoPetEntity existente = atuais.stream()
+            MedicacoesDoPetEntity existente = paraSalvar.stream()
                     .filter(item -> item.getFkMedicacao().getIdMedicacoes().equals(medicacaoRequest.idMedicacao())).findFirst()
                     .orElse(null);
 
@@ -428,9 +470,9 @@ public class TutorService {
                 .map(PetMapper::entityParaMedicacaoParaLista).toList();
     }
 
-    private String normalizarNome(String nome) {
+    private String normalizarEspacos(String nome) {
         return nome.trim()
-                .replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+                .replaceAll("\\s+", " ");
     }
 
     private void validarIdsDuplicados(List<?> ids) {

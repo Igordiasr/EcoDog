@@ -1,5 +1,5 @@
 
-package br.com.ecodogpark.backend;
+package br.com.ecodogpark.backend.service;
 
 import br.com.ecodogpark.backend.dto.GestaoCalendarioDTO.AdicionarAtividadeCalendarioRequest;
 import br.com.ecodogpark.backend.dto.GestaoCalendarioDTO.AtividadeCalendarioResponse;

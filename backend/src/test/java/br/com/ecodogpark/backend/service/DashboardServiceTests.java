@@ -7,6 +7,8 @@ import br.com.ecodogpark.backend.entity.ContratosEntity;
 import br.com.ecodogpark.backend.entity.MetasEntity;
 import br.com.ecodogpark.backend.entity.MovimentacoesEntity;
 import br.com.ecodogpark.backend.entity.ServicosEntity;
+import br.com.ecodogpark.backend.enums.CategoriaServico;
+import br.com.ecodogpark.backend.enums.ModalidadeServico;
 import br.com.ecodogpark.backend.repository.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,7 +45,7 @@ class DashboardServiceTests {
     private AgendamentoRepository agendamentoRepository;
 
     @Mock
-    private ServicoRepository servicoRepository;
+    private ServicosRepository servicosRepository;
 
     @Mock
     private CalendarioRepository calendarioRepository;
@@ -57,7 +59,7 @@ class DashboardServiceTests {
                 movimentacoesRepository,
                 metaRepository,
                 agendamentoRepository,
-                servicoRepository,
+                servicosRepository,
                 calendarioRepository
         );
     }
@@ -66,9 +68,9 @@ class DashboardServiceTests {
         ServicosEntity servicoEntity = new ServicosEntity();
         servicoEntity.setIdServico(1);
         servicoEntity.setNome("Creche");
-        servicoEntity.setCategoria("CRECHE");
-        servicoEntity.setModalidade("PLANO");
-        servicoEntity.setFrequencia("5x");
+        servicoEntity.setCategoria(CategoriaServico.CRECHE);
+        servicoEntity.setModalidade(ModalidadeServico.PLANO);
+        servicoEntity.setFrequencia("5");
         servicoEntity.setValor(new BigDecimal("500.00"));
         servicoEntity.setStatus(true);
         return servicoEntity;
@@ -90,10 +92,10 @@ class DashboardServiceTests {
         LocalDate fim = hoje.withDayOfMonth(1).plusMonths(1);
 
         when(movimentacoesRepository.buscarTotalRecebidoPorServico(hoje.withDayOfMonth(1), hoje))
-                .thenReturn(List.of(new ValorPorServicoResponse("CRECHE", new BigDecimal("250.00"))));
+                .thenReturn(List.of(new ValorPorServicoResponse(CategoriaServico.CRECHE, new BigDecimal("250.00"))));
 
         when(metaRepository.buscarMetasPorServico(hoje.withDayOfMonth(1), hoje.withDayOfMonth(1).plusMonths(1)))
-                .thenReturn(List.of(new ValorPorServicoResponse("CRECHE", new BigDecimal("500.00"))));
+                .thenReturn(List.of(new ValorPorServicoResponse(CategoriaServico.CRECHE, new BigDecimal("500.00"))));
 
         when(contratoRepository.buscarPlanosAtivos())
                 .thenReturn(new PlanosAtivosResponse(8L));
@@ -119,7 +121,7 @@ class DashboardServiceTests {
                         2L, 1L, 3L)));
 
         when(contratoRepository.buscarContratosAtivosPorCategoria())
-                .thenReturn(List.of(new GraficoContratosPorServicoResponse("CRECHE", 4L)));
+                .thenReturn(List.of(new GraficoContratosPorServicoResponse(CategoriaServico.CRECHE, 4L)));
 
         when(contratoRepository.contarContratosInativos()).thenReturn(2L);
 
@@ -154,7 +156,7 @@ class DashboardServiceTests {
         assertEquals(1L, resultado.graficoNovosServicos().getFirst().hotel());
         assertEquals(3L, resultado.graficoNovosServicos().getFirst().dayUse());
 
-        assertEquals("Inativos", resultado.graficoContratosPorServico().getLast().categoria());
+        assertEquals(CategoriaServico.INATIVOS, resultado.graficoContratosPorServico().getLast().categoria());
         assertEquals(2L, resultado.graficoContratosPorServico().getLast().quantidade());
 
         assertEquals(1, resultado.ultimasMovimentacoes().size());
@@ -229,7 +231,7 @@ class DashboardServiceTests {
     void listaServicosConvertendoEntidadesParaResponses() {
         ServicosEntity servicoEntity = criarServico();
 
-        when(servicoRepository.findAll())
+        when(servicosRepository.findAll())
                 .thenReturn(List.of(servicoEntity));
 
         List<ServicoParaListaResponse> resultado = servico.buscarServicos();
@@ -241,12 +243,12 @@ class DashboardServiceTests {
         assertEquals(servicoEntity.getValor(), resultado.getFirst().valor());
         assertEquals(servicoEntity.getStatus(), resultado.getFirst().status());
 
-        verify(servicoRepository).findAll();
+        verify(servicosRepository).findAll();
     }
 
     @Test
     void retornaListaVaziaQuandoNaoExistiremServicos() {
-        when(servicoRepository.findAll()).thenReturn(List.of());
+        when(servicosRepository.findAll()).thenReturn(List.of());
 
         assertTrue(servico.buscarServicos().isEmpty());
     }
@@ -259,7 +261,7 @@ class DashboardServiceTests {
         LocalDate mesReferencia = LocalDate.of(2026, 11, 29);
 
         when(metaRepository.buscarMetaPorMesEServico(
-                LocalDate.of(2026, 11, 1), "CRECHE"))
+                mesReferencia, CategoriaServico.CRECHE))
                 .thenReturn(List.of(meta));
 
         List<MetaParaListaResponse> resultado =
@@ -271,17 +273,20 @@ class DashboardServiceTests {
         assertEquals("Creche", resultado.getFirst().servico().nome());
 
         verify(metaRepository).buscarMetaPorMesEServico(
-                LocalDate.of(2026, 11, 1), "CRECHE");
+                mesReferencia, CategoriaServico.CRECHE);
     }
 
     @Test
     void retornaListaVaziaQuandoNaoExistiremMetasParaServicoEMes() {
-        when(metaRepository.buscarMetaPorMesEServico(
-                LocalDate.of(2026, 11, 1), "HOTEL"))
-                .thenReturn(List.of());
+        LocalDate mesReferencia = LocalDate.of(2026, 11, 15);
 
-        assertTrue(servico.buscarMetas(
-                LocalDate.of(2026, 11, 15), "hotel").isEmpty());
+        when(metaRepository.buscarMetaPorMesEServico(mesReferencia, CategoriaServico.HOTEL)).thenReturn(List.of());
+
+        List<MetaParaListaResponse> resultado = servico.buscarMetas(mesReferencia, "hotel");
+
+        assertTrue(resultado.isEmpty());
+
+        verify(metaRepository).buscarMetaPorMesEServico(mesReferencia, CategoriaServico.HOTEL);
     }
 
     @Test
@@ -293,6 +298,9 @@ class DashboardServiceTests {
                 new BigDecimal("1200.00"),
                 servicoEntity
         );
+
+        when(servicosRepository.findById(1))
+                .thenReturn(Optional.of(servicoEntity));
 
         when(metaRepository.save(any(MetasEntity.class)))
                 .thenAnswer(invocation -> {
@@ -308,6 +316,8 @@ class DashboardServiceTests {
         assertEquals(request.valor(), resultado.valor());
         assertEquals("Creche", resultado.servico().nome());
 
+        verify(servicosRepository).findById(1);
+
         verify(metaRepository).save(argThat(meta ->
                 meta.getMesReferencia().equals(request.mesReferencia())
                         && meta.getValor().equals(request.valor())
@@ -317,6 +327,7 @@ class DashboardServiceTests {
     @Test
     void atualizaMetaExistente() {
         ServicosEntity servicoEntity = criarServico();
+        MetasEntity metaExistente = criarMeta(servicoEntity);
 
         ManipulacaoMetaRequest request = new ManipulacaoMetaRequest(
                 LocalDate.of(2026, 12, 1),
@@ -324,20 +335,23 @@ class DashboardServiceTests {
                 servicoEntity
         );
 
-        when(metaRepository.existsById(10L)).thenReturn(true);
-
-        when(metaRepository.save(any(MetasEntity.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(metaRepository.findById(10L)).thenReturn(Optional.of(metaExistente));
+        when(servicosRepository.findById(1)).thenReturn(Optional.of(servicoEntity));
+        when(metaRepository.save(any(MetasEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         ManipulacaoMetaResponse resultado = servico.atualizarMeta(request, 10L);
 
         assertEquals(request.mesReferencia(), resultado.mesReferencia());
         assertEquals(request.valor(), resultado.valor());
 
+        verify(metaRepository).findById(10L);
+
         verify(metaRepository).save(argThat(meta ->
                 meta.getIdMeta().equals(10L)
                         && meta.getMesReferencia().equals(request.mesReferencia())
-                        && meta.getValor().equals(request.valor())));
+                        && meta.getValor().equals(request.valor())
+                        && meta.getServicos() == servicoEntity
+        ));
     }
 
     @Test
@@ -348,7 +362,7 @@ class DashboardServiceTests {
                 criarServico()
         );
 
-        when(metaRepository.existsById(99L)).thenReturn(false);
+        when(metaRepository.findById(99L)).thenReturn(Optional.empty());
 
         ResponseStatusException erro = assertThrows(
                 ResponseStatusException.class,

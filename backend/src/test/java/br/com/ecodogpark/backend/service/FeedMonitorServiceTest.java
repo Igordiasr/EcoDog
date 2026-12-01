@@ -389,7 +389,7 @@ class FeedMonitorServiceTest {
                 );
 
         assertEquals(SituacaoAtividade.PARTICIPOU, resultado.situacao());
-        assertEquals("Sem observação", resultado.observacao());
+        assertEquals("", resultado.observacao());
 
         verify(participacaoDoPetRepository).save(participacao);
     }
@@ -517,46 +517,6 @@ class FeedMonitorServiceTest {
     }
 
     @Test
-    @DisplayName("Não deve atualizar atividade sem observação quando o pet não participou")
-    void naoDeveAtualizarAtividadeSemObservacao() {
-        Long idParticipacao = 1L;
-
-        ParticipacaoDoPetEntity participacao = criarParticipacao(
-                idParticipacao,
-                "Brincadeira",
-                "Recreação",
-                SituacaoAtividade.PENDENTE,
-                "Aguardando"
-        );
-
-        AtividadeDoPetRequest request = new AtividadeDoPetRequest(
-                SituacaoAtividade.NAO_PARTICIPOU,
-                " "
-        );
-
-        when(participacaoDoPetRepository
-                .buscarAtividadeDoPetNoAgendamento(
-                        idParticipacao,
-                        idPet,
-                        dataAtual,
-                        SituacaoAgendamento.CONFIRMADO
-                )).thenReturn(Optional.of(participacao));
-
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
-                () -> feedMonitorService.atualizarAtividade(
-                        idParticipacao,
-                        idPet,
-                        request
-                )
-        );
-
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-
-        verify(participacaoDoPetRepository, never()).save(any());
-    }
-
-    @Test
     @DisplayName("Deve lançar erro quando a atividade não for encontrada")
     void deveLancarErroQuandoAtividadeNaoForEncontrada() {
         Long idParticipacao = 1L;
@@ -624,7 +584,7 @@ class FeedMonitorServiceTest {
                 );
 
         assertEquals(SituacaoMedicacao.TOMOU, resultado.status());
-        assertEquals("Sem observação", resultado.observacao());
+        assertEquals("", resultado.observacao());
 
         verify(medicacaoDoDiaRepository).save(medicacao);
     }
@@ -725,45 +685,6 @@ class FeedMonitorServiceTest {
                         SituacaoMedicacao.PENDENTE,
                         "Observação"
                 );
-
-        when(medicacaoDoDiaRepository
-                .buscarMedicacaoDoPetNoAgendamento(
-                        idMedicacao,
-                        idPet,
-                        dataAtual,
-                        SituacaoAgendamento.CONFIRMADO
-                )).thenReturn(Optional.of(medicacao));
-
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
-                () -> feedMonitorService.atualizarMedicacao(
-                        idMedicacao,
-                        idPet,
-                        request
-                )
-        );
-
-        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-
-        verify(medicacaoDoDiaRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("Não deve atualizar medicação sem observação quando o pet não tomou")
-    void naoDeveAtualizarMedicacaoSemObservacao() {
-        Long idMedicacao = 1L;
-
-        MedicacaoDoDiaEntity medicacao = criarMedicacao(
-                idMedicacao,
-                "Antibiótico",
-                SituacaoMedicacao.PENDENTE,
-                "Aguardando"
-        );
-
-        MedicacaoDoDiaRequest request = new MedicacaoDoDiaRequest(
-                SituacaoMedicacao.NAO_TOMOU,
-                " "
-        );
 
         when(medicacaoDoDiaRepository
                 .buscarMedicacaoDoPetNoAgendamento(

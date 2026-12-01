@@ -2,7 +2,9 @@ package br.com.ecodogpark.backend.service;
 
 import br.com.ecodogpark.backend.dto.AgendamentoTutorDTO.*;
 import br.com.ecodogpark.backend.entity.*;
+import br.com.ecodogpark.backend.enums.CategoriaServico;
 import br.com.ecodogpark.backend.enums.DiaSemana;
+import br.com.ecodogpark.backend.enums.ModalidadeServico;
 import br.com.ecodogpark.backend.enums.SituacaoAgendamento;
 import br.com.ecodogpark.backend.exception.*;
 import br.com.ecodogpark.backend.mapper.AgendamentoMapper;
@@ -63,7 +65,7 @@ public class AgendamentoTutorServiceTest {
         return criarPet(id, nome, true);
     }
 
-    private ServicosEntity criarServico(Integer id, String categoria, String modalidade, String valor, String frequencia) {
+    private ServicosEntity criarServico(Integer id, CategoriaServico categoria, ModalidadeServico modalidade, String valor, String frequencia) {
         ServicosEntity servico = new ServicosEntity();
         servico.setIdServico(id);
         servico.setNome("Serviço de teste");
@@ -75,7 +77,7 @@ public class AgendamentoTutorServiceTest {
         return servico;
     }
 
-    private ServicosEntity criarServico(Integer id, String categoria, String modalidade, String valor) {
+    private ServicosEntity criarServico(Integer id, CategoriaServico categoria, ModalidadeServico modalidade, String valor) {
         return criarServico(id, categoria, modalidade, valor, null);
     }
 
@@ -278,11 +280,11 @@ public class AgendamentoTutorServiceTest {
         private final UUID idTutor = UUID.randomUUID();
 
         private ServicosEntity servicoAvulso() {
-            return criarServico(1, "DAYUSE", "AVULSO", "90.00");
+            return criarServico(1, CategoriaServico.DAYUSE, ModalidadeServico.AVULSA, "90.00");
         }
 
         private ServicosEntity servicoPlano(String frequencia) {
-            return criarServico(3, "CRECHE", "PLANO", "300.00", frequencia);
+            return criarServico(3, CategoriaServico.CRECHE, ModalidadeServico.PLANO, "300.00", frequencia);
         }
 
         private OrcamentoRequest requestPlano(List<UUID> pets, List<DiaSemana> dias) {
@@ -413,13 +415,13 @@ public class AgendamentoTutorServiceTest {
             mapper.close();
         }
 
-        private void criarAvulsoEVerificar(Integer idServico, String categoria, String valor, Boolean tutorTemHistorico, boolean pendente) {
+        private void criarAvulsoEVerificar(Integer idServico, CategoriaServico categoria, String valor, Boolean tutorTemHistorico, boolean pendente) {
             UUID idTutor = UUID.randomUUID();
             UUID idPet = UUID.randomUUID();
             LocalDate data = LocalDate.now().plusDays(5);
 
             PetsEntity pet = criarPet(idPet, "Rex");
-            ServicosEntity servico = criarServico(idServico, categoria, "AVULSO", valor);
+            ServicosEntity servico = criarServico(idServico, categoria, ModalidadeServico.AVULSA, valor);
 
             ContratosEntity contrato = mock(ContratosEntity.class);
             MovimentacoesEntity movimentacao = mock(MovimentacoesEntity.class);
@@ -453,13 +455,13 @@ public class AgendamentoTutorServiceTest {
         @Test
         @DisplayName("Deve criar contrato de Dayuse ativo quando tutor já possui histórico comercial")
         void deveCriarContratoAtivoQuandoTutorJaPossuiHistorico() {
-            criarAvulsoEVerificar(1, "DAYUSE", "90.00", true, false);
+            criarAvulsoEVerificar(1, CategoriaServico.DAYUSE, "90.00", true, false);
         }
 
         @Test
         @DisplayName("Deve criar contrato de Dayuse pendente quando tutor não possui histórico comercial")
         void deveCriarContratoPendenteQuandoTutorNaoPossuiHistorico() {
-            criarAvulsoEVerificar(1, "DAYUSE", "90.00", false, true);
+            criarAvulsoEVerificar(1, CategoriaServico.DAYUSE, "90.00", false, true);
         }
 
         @Nested
@@ -468,7 +470,7 @@ public class AgendamentoTutorServiceTest {
             @Test
             @DisplayName("Deve manter contrato pendente mesmo quando tutor possui histórico comercial")
             void deveManterContratoPendenteQuandoTutorPossuiHistorico() {
-                criarAvulsoEVerificar(2, "HOTEL", "150.00", null, true);
+                criarAvulsoEVerificar(2, CategoriaServico.HOTEL, "150.00", null, true);
             }
         }
 
@@ -480,7 +482,7 @@ public class AgendamentoTutorServiceTest {
             private final LocalDate inicio = LocalDate.now().plusDays(5);
             private final LocalDate fim = inicio.plusMonths(1).minusDays(1);
             private final PetsEntity pet = criarPet(idPet, "Rex");
-            private final ServicosEntity servico = criarServico(3, "CRECHE", "PLANO", "300.00", "3");
+            private final ServicosEntity servico = criarServico(3, CategoriaServico.CRECHE, ModalidadeServico.PLANO, "300.00", "3");
             private final OrcamentoRequest request = criarRequestPlano(
                     3,
                     List.of(idPet),
@@ -576,12 +578,12 @@ public class AgendamentoTutorServiceTest {
                     .thenReturn(response);
         }
 
-        private void prepararDisponibilidade(String categoria, LocalDate data) {
+        private void prepararDisponibilidade(CategoriaServico categoria, LocalDate data) {
             CalendarioEntity calendario = criarCalendarioCreche(data, 10);
             calendario.setVagasHotel(10);
 
             when(agendamentoRepository.buscarAgendamentoPorServico(
-                    eq(categoria), any(LocalDateTime.class), any(LocalDateTime.class)
+                    eq(categoria.toString()), any(LocalDateTime.class), any(LocalDateTime.class)
             )).thenReturn(List.of());
 
             when(calendarioRepository.buscarCalendario(data, data)).thenReturn(List.of(calendario));

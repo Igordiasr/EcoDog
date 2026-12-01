@@ -6,7 +6,9 @@ import br.com.ecodogpark.backend.dto.GerenciamentoClienteDTO.request.VincularPla
 import br.com.ecodogpark.backend.dto.GerenciamentoClienteDTO.response.ContratoGerenciamentoResponse;
 import br.com.ecodogpark.backend.dto.GerenciamentoClienteDTO.response.VincularPlanoResponse;
 import br.com.ecodogpark.backend.entity.*;
+import br.com.ecodogpark.backend.enums.CategoriaServico;
 import br.com.ecodogpark.backend.enums.DiaSemana;
+import br.com.ecodogpark.backend.enums.ModalidadeServico;
 import br.com.ecodogpark.backend.enums.TipoUsuario;
 import br.com.ecodogpark.backend.exception.*;
 import br.com.ecodogpark.backend.repository.*;
@@ -81,8 +83,8 @@ public class GerenciamentoClienteServiceTest {
         ServicosEntity servico = new ServicosEntity();
         servico.setIdServico(1);
         servico.setNome("Creche");
-        servico.setCategoria("CRECHE");
-        servico.setModalidade("PLANO");
+        servico.setCategoria(CategoriaServico.CRECHE);
+        servico.setModalidade(ModalidadeServico.PLANO);
         servico.setFrequencia("3");
         servico.setValor(new BigDecimal("500.00"));
         servico.setStatus(true);
@@ -238,7 +240,7 @@ public class GerenciamentoClienteServiceTest {
             ContratoGerenciamentoResponse contratoResponse = resultado.get(0).contratos().get(0);
 
             assertEquals(1L, contratoResponse.idContrato());
-            assertEquals("CRECHE", contratoResponse.servico());
+            assertEquals(CategoriaServico.CRECHE, contratoResponse.servico());
             assertEquals(new BigDecimal("500.00"), contratoResponse.valor());
             assertEquals(List.of("SEGUNDA"), contratoResponse.diasSemana());
             assertNull(contratoResponse.quantidadeDiarias());
@@ -268,7 +270,7 @@ public class GerenciamentoClienteServiceTest {
             assertEquals(1, resultado.size());
             assertEquals(1, resultado.get(0).idServico());
             assertEquals("Creche", resultado.get(0).nome());
-            assertEquals("CRECHE", resultado.get(0).categoria());
+            assertEquals(CategoriaServico.CRECHE, resultado.get(0).categoria());
 
             verify(servicosRepository).findByStatusTrueOrderByNomeAsc();
         }
@@ -587,8 +589,8 @@ public class GerenciamentoClienteServiceTest {
             UsuariosEntity tutor = pet.getFkUsuario();
             ServicosEntity servico = criarServico();
 
-            servico.setCategoria("HOTEL");
-            servico.setModalidade("AVULSO");
+            servico.setCategoria(CategoriaServico.HOTEL);
+            servico.setModalidade(ModalidadeServico.PLANO);
 
             LocalDate inicio = LocalDate.now(ZoneId.of("America/Sao_Paulo")).plusDays(1);
             LocalDate fim = inicio.plusDays(2);
@@ -616,7 +618,7 @@ public class GerenciamentoClienteServiceTest {
             UsuariosEntity tutor = pet.getFkUsuario();
             ServicosEntity servico = criarServico();
 
-            servico.setCategoria("HOTEL");
+            servico.setCategoria(CategoriaServico.HOTEL);
 
             LocalDate inicio = LocalDate.now(ZoneId.of("America/Sao_Paulo")).plusDays(1);
 
@@ -645,8 +647,8 @@ public class GerenciamentoClienteServiceTest {
             UsuariosEntity tutor = pet.getFkUsuario();
             ServicosEntity servico = criarServico();
 
-            servico.setCategoria("DAYUSE");
-            servico.setModalidade("AVULSO");
+            servico.setCategoria(CategoriaServico.DAYUSE);
+            servico.setModalidade(ModalidadeServico.AVULSA);
 
             LocalDate inicio = LocalDate.now(ZoneId.of("America/Sao_Paulo")).plusDays(1);
             LocalDate fim = inicio.plusDays(2);
@@ -673,7 +675,7 @@ public class GerenciamentoClienteServiceTest {
             PetsEntity pet = criarPet();
             ServicosEntity servico = criarServico();
 
-            servico.setCategoria("HOTEL");
+            servico.setCategoria(CategoriaServico.HOTEL);
 
             VincularPlanoRequest request = criarRequestVincularPlano(
                     pet, servico, null, LocalDate.now().plusDays(2), null

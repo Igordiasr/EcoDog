@@ -139,20 +139,23 @@ class DiarioPetServiceTest {
             UUID idPet = UUID.randomUUID();
             LocalDate dataFutura = LocalDate.now().plusDays(1);
 
+            when(petRepository.existsById(idPet)).thenReturn(true);
+
             assertThrows(
                     CampoInvalidoException.class,
                     () -> diarioPetService.obterDiarioDoPet(idPet, dataFutura)
             );
 
+            verify(petRepository).existsById(idPet);
+
             verifyNoInteractions(
-                    petRepository,
                     participacaoDoPetRepository,
                     medicacoesDoPetRepository,
                     observacaoRepository,
                     agendamentoRepository
             );
         }
-
+        
         @Test
         @DisplayName("Deve lançar exceção quando o pet não existir")
         void deveLancarExcecaoQuandoPetNaoExistir() {
@@ -222,9 +225,11 @@ class DiarioPetServiceTest {
         @DisplayName("Deve utilizar a data do último agendamento quando a data não for informada")
         void deveUtilizarDataDoUltimoAgendamentoQuandoDataNaoForInformada() {
             UUID idPet = UUID.randomUUID();
-            LocalDate dataUltimoAgendamento = LocalDate.now().minusDays(2);
 
-            when(agendamentoRepository.buscarUltimoAgendamento(idPet))
+            LocalDate dataHoje = LocalDate.now();
+            LocalDate dataUltimoAgendamento = dataHoje.minusDays(2);
+
+            when(agendamentoRepository.buscarUltimoAgendamento(idPet, dataHoje))
                     .thenReturn(dataUltimoAgendamento);
 
             when(petRepository.existsById(idPet)).thenReturn(true);
@@ -244,7 +249,7 @@ class DiarioPetServiceTest {
             assertNotNull(resultado);
             assertEquals(dataUltimoAgendamento, resultado.data());
 
-            verify(agendamentoRepository).buscarUltimoAgendamento(idPet);
+            verify(agendamentoRepository).buscarUltimoAgendamento(idPet, dataHoje);
             verify(petRepository).existsById(idPet);
         }
 
